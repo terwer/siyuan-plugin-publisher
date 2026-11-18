@@ -7,10 +7,9 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { toRaw } from "vue"
 import { BlogConfig, Post, YamlConvertAdaptor, YamlFormatObj } from "zhi-blog-api"
-import { DateUtil, JsonUtil, ObjectUtil, StrUtil, YamlUtil } from "zhi-common"
-import { createAppLogger } from "~/src/utils/appLogger.ts"
+import { DateUtil, StrUtil, YamlUtil } from "zhi-common"
+import { applyDynYamlCfg } from "~/src/adaptors/api/base/dynYamlConfig.ts"
 
 /**
  * Docsify平台的YAML解析器
@@ -23,10 +22,8 @@ import { createAppLogger } from "~/src/utils/appLogger.ts"
  * @since 1.40.0
  */
 class DocsifyYamlConverterAdaptor extends YamlConvertAdaptor {
-  private readonly logger = createAppLogger("docsify-yaml-converter-adaptor")
 
   public convertToYaml(post: Post, yamlFormatObj?: YamlFormatObj, cfg?: BlogConfig): YamlFormatObj {
-    this.logger.debug("您正在使用 Docsify Yaml Converter", { post: toRaw(post) })
     // 没有的情况默认初始化一个
     if (!yamlFormatObj) {
       yamlFormatObj = new YamlFormatObj()
@@ -44,33 +41,22 @@ class DocsifyYamlConverterAdaptor extends YamlConvertAdaptor {
       yamlFormatObj.yamlObj.date = DateUtil.formatIsoToZhDate(post.dateCreated.toISOString(), true)
 
       // 上面是固定配置。下面是个性配置
-      const dynYamlCfg = JsonUtil.safeParse<any>(cfg?.dynYamlCfg ?? "{}", {})
-      if (ObjectUtil.isEmptyObject(dynYamlCfg)) {
-        // 在这里加入 docsify 的个性配置
-      } else {
-        Object.keys(dynYamlCfg).forEach((key) => {
-          yamlFormatObj.yamlObj[key] = dynYamlCfg[key]
-        })
-      }
+      applyDynYamlCfg(yamlFormatObj.yamlObj, cfg?.dynYamlCfg, post)
     } else {
-      this.logger.info("yaml 已保存，不使用预设", { post: toRaw(post) })
     }
 
     // formatter
     let yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
-    this.logger.debug("yaml=>", yaml)
 
     yamlFormatObj.formatter = yaml
     yamlFormatObj.mdContent = post.markdown
     yamlFormatObj.mdFullContent = YamlUtil.addYamlToMd(yamlFormatObj.formatter, yamlFormatObj.mdContent)
     yamlFormatObj.htmlContent = post.html
-    this.logger.info("生成默认的YAML")
 
     return yamlFormatObj
   }
 
   public convertToAttr(post: Post, yamlFormatObj: YamlFormatObj, cfg?: BlogConfig): Post {
-    this.logger.debug("开始转换YAML到Post", yamlFormatObj)
 
     // 标题
     if (yamlFormatObj.yamlObj?.title) {
@@ -88,7 +74,6 @@ class DocsifyYamlConverterAdaptor extends YamlConvertAdaptor {
     // 添加新的YAML
     post.yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
 
-    this.logger.debug("转换完成，post =>", post)
     return post
   }
 }

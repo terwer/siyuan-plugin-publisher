@@ -7,10 +7,9 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { BlogConfig, Post, YamlConvertAdaptor, YamlFormatObj } from "zhi-blog-api"
-import { DateUtil, JsonUtil, ObjectUtil, StrUtil, YamlUtil } from "zhi-common"
-import { toRaw } from "vue"
+import { DateUtil, StrUtil, YamlUtil } from "zhi-common"
+import { applyDynYamlCfg } from "~/src/adaptors/api/base/dynYamlConfig.ts"
 
 /**
  * Vitepress 平台的YAML解析器
@@ -20,15 +19,12 @@ import { toRaw } from "vue"
  * @since 0.8.1
  */
 class VitepressYamlConverterAdaptor extends YamlConvertAdaptor {
-  private readonly logger = createAppLogger("vitepress-yaml-converter-adaptor")
 
   public convertToYaml(post: Post, yamlFormatObj?: YamlFormatObj, cfg?: BlogConfig): YamlFormatObj {
-    this.logger.debug("您正在使用 Vitepress Yaml Converter", { post: toRaw(post) })
     // 初始化yamlFormatObj
     if (!yamlFormatObj) {
       yamlFormatObj = new YamlFormatObj()
     } else {
-      this.logger.info("yaml 已存在，根据最新配置更新", { post: toRaw(post) })
       // 清空原有内容，确保使用最新配置
       yamlFormatObj.yamlObj = {}
     }
@@ -65,38 +61,30 @@ class VitepressYamlConverterAdaptor extends YamlConvertAdaptor {
     }
 
     // 上面是固定配置。下面是个性配置
-    const dynYamlCfg = JsonUtil.safeParse<any>(cfg?.dynYamlCfg ?? "{}", {})
-    if (ObjectUtil.isEmptyObject(dynYamlCfg)) {
+    applyDynYamlCfg(yamlFormatObj.yamlObj, cfg?.dynYamlCfg, post, {
       // outline
-      yamlFormatObj.yamlObj.outline = "deep"
+      outline: "deep",
 
       // sidebar
-      yamlFormatObj.yamlObj.sidebar = false
+      sidebar: false,
 
       // prev && next
-      yamlFormatObj.yamlObj.prev = false
-      yamlFormatObj.yamlObj.next = false
-    } else {
-      Object.keys(dynYamlCfg).forEach((key) => {
-        yamlFormatObj.yamlObj[key] = dynYamlCfg[key]
-      })
-    }
+      prev: false,
+      next: false,
+    })
 
     // formatter
     let yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
-    this.logger.debug("yaml=>", yaml)
 
     yamlFormatObj.formatter = yaml
     yamlFormatObj.mdContent = post.markdown
     yamlFormatObj.mdFullContent = YamlUtil.addYamlToMd(yamlFormatObj.formatter, yamlFormatObj.mdContent)
     yamlFormatObj.htmlContent = post.html
-    this.logger.info("生成默认的YAML")
 
     return yamlFormatObj
   }
 
   public convertToAttr(post: Post, yamlFormatObj: YamlFormatObj, cfg?: BlogConfig): Post {
-    this.logger.debug("开始转换YAML到Post", yamlFormatObj)
 
     // 标题
     if (yamlFormatObj.yamlObj?.title) {
@@ -131,7 +119,6 @@ class VitepressYamlConverterAdaptor extends YamlConvertAdaptor {
     // 添加新的YAML
     post.yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
 
-    this.logger.debug("转换完成，post =>", post)
     return post
   }
 }

@@ -9,9 +9,9 @@
 
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { BlogConfig, Post, YamlConvertAdaptor, YamlFormatObj } from "zhi-blog-api"
-import { DateUtil, JsonUtil, ObjectUtil, StrUtil, YamlUtil } from "zhi-common"
+import { DateUtil, StrUtil, YamlUtil } from "zhi-common"
 import { CommonGithubConfig } from "~/src/adaptors/api/base/github/commonGithubConfig.ts"
-import { toRaw } from "vue"
+import { applyDynYamlCfg } from "~/src/adaptors/api/base/dynYamlConfig.ts"
 
 /**
  * Vuepress平台的YAML解析器
@@ -33,12 +33,10 @@ class VuepressYamlConverterAdaptor extends YamlConvertAdaptor {
       return yamlFormatObj
     }
     
-    this.logger.debug("您正在使用 Vuepress Yaml Converter", { post: toRaw(post) })
     // 初始化yamlFormatObj
     if (!yamlFormatObj) {
       yamlFormatObj = new YamlFormatObj()
     } else {
-      this.logger.info("yaml 已存在，根据最新配置更新", { post: toRaw(post) })
       // 清空原有内容，确保使用最新配置
       yamlFormatObj.yamlObj = {}
     }
@@ -120,12 +118,7 @@ class VuepressYamlConverterAdaptor extends YamlConvertAdaptor {
 
     // 上面是固定配置。下面是个性配置
     try {
-      const dynYamlCfg = JsonUtil.safeParse<any>(cfg?.dynYamlCfg ?? "{}", {})
-      if (!ObjectUtil.isEmptyObject(dynYamlCfg)) {
-        Object.keys(dynYamlCfg).forEach((key) => {
-          yamlFormatObj.yamlObj[key] = dynYamlCfg[key]
-        })
-      }
+      applyDynYamlCfg(yamlFormatObj.yamlObj, cfg?.dynYamlCfg, post)
     } catch (e) {
       this.logger.error("动态YAML配置解析失败", e)
     }
@@ -133,13 +126,11 @@ class VuepressYamlConverterAdaptor extends YamlConvertAdaptor {
     // formatter - 添加try-catch保护
     try {
       let yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
-      this.logger.debug("yaml=>", yaml)
 
       yamlFormatObj.formatter = yaml
       yamlFormatObj.mdContent = post.markdown || ""
       yamlFormatObj.mdFullContent = YamlUtil.addYamlToMd(yamlFormatObj.formatter, yamlFormatObj.mdContent)
       yamlFormatObj.htmlContent = post.html || ""
-      this.logger.info("生成默认的YAML")
     } catch (e) {
       this.logger.error("YAML格式化失败", e)
     }
@@ -148,7 +139,6 @@ class VuepressYamlConverterAdaptor extends YamlConvertAdaptor {
   }
 
   public convertToAttr(post: Post, yamlFormatObj: YamlFormatObj, cfg?: BlogConfig): Post {
-    this.logger.debug("开始转换YAML到Post", yamlFormatObj)
     
     // 确保post对象存在
     if (!post) {
@@ -236,7 +226,6 @@ class VuepressYamlConverterAdaptor extends YamlConvertAdaptor {
       this.logger.error("YAML属性转换过程中发生异常", e)
     }
 
-    this.logger.debug("转换完成，post =>", post)
     return post
   }
 }

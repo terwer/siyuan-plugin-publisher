@@ -20,6 +20,24 @@ import FormDataHostUtil from "~/src/utils/FormDataHostUtil.ts"
 import HaloUtils from "~/src/adaptors/api/halo/haloUtils.ts"
 import type { IPublishCfg } from "~/src/types/IPublishCfg.ts"
 
+const HALO_BASIC_AUTH_ERROR_CODE = "HALO_BASIC_AUTH_DISABLED"
+const HALO_BASIC_AUTH_DISABLED_MESSAGE =
+  "Halo API 鉴权失败：Halo 2.20 及以上默认关闭 HTTP Basic Auth。请在 Halo 容器的启动命令中追加 --halo.security.basic-auth.disabled=false 后重启容器，或改用 Halo 网页版授权。参考：https://docs.halo.run/developer-guide/restful-api/introduction/#basic-auth"
+
+/**
+ * Halo 2.20+ 默认关闭 Basic Auth，API 请求会被重定向到登录页并返回 HTML。
+ * 用独立 code 标记，便于调用方在 catch 中保留这条可操作提示，而不是继续抛出 TypeError。
+ */
+function createHaloBasicAuthDisabledError(): Error {
+  const error = new Error(HALO_BASIC_AUTH_DISABLED_MESSAGE)
+  ;(error as any).code = HALO_BASIC_AUTH_ERROR_CODE
+  return error
+}
+
+function isHaloBasicAuthDisabledError(error: unknown): boolean {
+  return error instanceof Error && (error as any).code === HALO_BASIC_AUTH_ERROR_CODE
+}
+
 /**
  * Halo API 适配器 V2.9.0
  * @see [Halo API](https://github.com/halo-sigs/vscode-extension-halo/blob/main/src/service/index.ts)
@@ -29,6 +47,16 @@ class HaloApiAdaptor extends BaseBlogApi {
   constructor(appInstance: any, cfg: HaloConfig) {
     super(appInstance, cfg)
     this.logger = createAppLogger("halo-api-adaptor-v29")
+  }
+
+  /**
+   * 配置页「验证」时提前确认 Basic Auth 可用。
+   * Halo 2.20+ 默认关闭 Basic Auth，这里会抛出可直接展示的提示，
+   * 避免用户保存后到发布阶段才看到难以理解的二次报错。
+   */
+  public async checkAuth(): Promise<boolean> {
+    await this.haloFetch("/apis/api.console.halo.run/v1alpha1/posts?page=1&size=1", {}, "GET")
+    return true
   }
 
   public async getUsersBlogs(): Promise<UserBlog[]> {
@@ -43,7 +71,6 @@ class HaloApiAdaptor extends BaseBlogApi {
       userblog.url = item.status.permalink
       result.push(userblog)
     })
-    this.logger.debug("get halo categories =>", result)
 
     return result
   }
@@ -124,19 +151,15 @@ class HaloApiAdaptor extends BaseBlogApi {
 
     // 草稿
     const res = await this.haloFetch("/apis/api.console.halo.run/v1alpha1/posts", params, "POST")
-    this.logger.debug("halo newPost res =>", res)
     if (!res?.metadata?.name) {
       throw new Error("Halo 文章发布失败")
     }
-    this.logger.debug("halo 文章草稿完成")
 
     // 发布
     await this.haloFetch(`/apis/api.console.halo.run/v1alpha1/posts/${params.post.metadata.name}/publish`, {}, "PUT")
-    this.logger.debug("halo 文章发布完成")
 
     // 生成文章ID
     const postidMeta = new HaloPostMeta(res.spec.slug, res.metadata.name, post.dateCreated)
-    this.logger.debug("postidMeta =>", postidMeta)
 
     // 需要更新一次，否则
 
@@ -151,7 +174,6 @@ class HaloApiAdaptor extends BaseBlogApi {
 
       // 加载最新
       let params: PostRequest = await this.getHaloPost(name)
-      this.logger.debug("get latest halo post =>", { name: name, haloPost: params })
 
       if (!params.post) {
         throw new Error("获取文章信息失败，如果文章删除，请强制删除解除关联")
@@ -196,9 +218,11 @@ class HaloApiAdaptor extends BaseBlogApi {
 
       // 重新发布
       await this.haloFetch(`/apis/api.console.halo.run/v1alpha1/posts/${params.post.metadata.name}/publish`, {}, "PUT")
-      this.logger.debug("halo 文章发布完成")
     } catch (e) {
       this.logger.error("Halo文章更新失败", e)
+      if (isHaloBasicAuthDisabledError(e)) {
+        throw e
+      }
     }
 
     return flag
@@ -210,7 +234,6 @@ class HaloApiAdaptor extends BaseBlogApi {
 
     // 加载最新
     const haloPost = await this.getHaloPost(name)
-    this.logger.debug("getPost haloPost =>", { name: name, haloPost: haloPost })
 
     const commonPost = new Post()
     commonPost.title = haloPost.post.spec.title
@@ -240,7 +263,6 @@ class HaloApiAdaptor extends BaseBlogApi {
     // const unPublishUrl = `/apis/api.console.halo.run/v1alpha1/posts/${haloPostKey.name}/unpublish`
     const recycleUrl = `/apis/api.console.halo.run/v1alpha1/posts/${haloPostKey.name}/recycle`
     const res = await this.haloFetch(recycleUrl, {}, "PUT")
-    this.logger.debug("halo deletePost res =>", res)
 
     if (!res?.metadata?.name) {
       throw new Error("Halo 文章删除失败")
@@ -262,7 +284,6 @@ class HaloApiAdaptor extends BaseBlogApi {
         cat.categoryDescription = item.spec.description
         cats.push(cat)
       })
-      this.logger.debug("get halo categories =>", cats)
     }
 
     return cats
@@ -284,7 +305,6 @@ class HaloApiAdaptor extends BaseBlogApi {
     let res: any
     try {
       const bits = mediaObject.bits
-      this.logger.debug("newMediaObject on halo =>", mediaObject)
 
       // get formData and Blob
       const { FormData, Blob } = FormDataHostUtil.getFormData(this.appInstance)
@@ -303,12 +323,14 @@ class HaloApiAdaptor extends BaseBlogApi {
       // 发送请求
       res = await this.haloFormFetch(uploadUrl, formData)
 
-      this.logger.debug("halo upload success, res =>", res)
       if (!res.metadata) {
         throw new Error("Halo图片上传失败 =>" + mediaObject.name)
       }
     } catch (e) {
       this.logger.error("Error uploading image to halo:", e)
+      if (isHaloBasicAuthDisabledError(e)) {
+        throw e
+      }
       throw new Error("Error uploading image to halo:" + e.toString())
     }
 
@@ -363,6 +385,9 @@ class HaloApiAdaptor extends BaseBlogApi {
         content: content,
       })
     } catch (error) {
+      if (isHaloBasicAuthDisabledError(error)) {
+        throw error
+      }
       return Promise.resolve(undefined)
     }
   }
@@ -406,13 +431,15 @@ class HaloApiAdaptor extends BaseBlogApi {
       })
       .filter(Boolean) as string[]
 
-    this.logger.debug("newCategories =>", newCategories)
     return [...existNames, ...newCategories.map((item) => item.metadata.name)]
   }
 
   private async getHaloCategories() {
     const categories = await this.haloFetch("/apis/content.halo.run/v1alpha1/categories", {}, "GET")
-    return Promise.resolve(categories.items)
+    if (!Array.isArray(categories?.items)) {
+      throw createHaloBasicAuthDisabledError()
+    }
+    return categories.items
   }
 
   public async getTagNames(displayNames: string[]): Promise<string[]> {
@@ -449,13 +476,15 @@ class HaloApiAdaptor extends BaseBlogApi {
       })
       .filter(Boolean) as string[]
 
-    this.logger.debug("newTags =>", newTags)
     return [...existNames, ...newTags.map((item) => item.metadata.name)]
   }
 
   private async getHaloTags() {
     const tags = await this.haloFetch("/apis/content.halo.run/v1alpha1/tags", {}, "GET")
-    return Promise.resolve(tags.items)
+    if (!Array.isArray(tags?.items)) {
+      throw createHaloBasicAuthDisabledError()
+    }
+    return tags.items
   }
 
   /**
@@ -483,15 +512,29 @@ class HaloApiAdaptor extends BaseBlogApi {
 
     // 打印日志
     const apiUrl = `${this.cfg.apiUrl}${url}`
-    this.logger.debug("向 Halo 请求数据，apiUrl =>", apiUrl)
 
     // 使用兼容的fetch调用并返回统一的JSON数据
     const body = ObjectUtil.isEmptyObject(params) ? "" : JSON.stringify(params)
-    this.logger.debug("向 Halo 请求数据，body =>", body)
     const resJson = await this.apiFetch(apiUrl, [headers], body, method, contentType, false, "base64", "text")
-    this.logger.debug("向 Halo 请求数据，resJson =>", resJson)
 
-    return resJson ?? null
+    return this.assertHaloJsonResponse(resJson)
+  }
+
+  /**
+   * Halo REST API 只返回 JSON。Basic Auth 被关闭时，请求会被重定向到登录页并拿到 HTML；
+   * 在进入业务解析前抛出可操作错误，避免后续在 .items/.metadata 上抛 TypeError。
+   */
+  private assertHaloJsonResponse(res: any): any {
+    if (typeof res === "string" || res == null) {
+      throw createHaloBasicAuthDisabledError()
+    }
+    if (typeof res === "object") {
+      const status = Number((res as any).status)
+      if (status === 401 || status === 403) {
+        throw createHaloBasicAuthDisabledError()
+      }
+    }
+    return res
   }
 
   /**
@@ -508,8 +551,8 @@ class HaloApiAdaptor extends BaseBlogApi {
     }
 
     const resJson = await this.apiFormFetch(url, [header], formData)
-    return resJson
+    return this.assertHaloJsonResponse(resJson)
   }
 }
 
-export { HaloApiAdaptor }
+export { HaloApiAdaptor, HALO_BASIC_AUTH_DISABLED_MESSAGE }

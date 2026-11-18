@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
 import { buildPlatformYamlFormatObj } from "~/src/utils/platformYaml.ts"
-import { computed, onMounted, reactive, toRaw } from "vue"
+import { computed, onMounted, reactive } from "vue"
 import { SourceContentShowType } from "~/src/models/sourceContentShowType.ts"
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { PicbedServiceTypeEnum, Post, PostUtil, YamlConvertAdaptor, YamlFormatObj, YamlStrategy } from "zhi-blog-api"
@@ -20,11 +20,14 @@ import { DateUtil, StrUtil, YamlUtil } from "zhi-common"
 import { CommonBlogConfig } from "~/src/adaptors/api/base/commonBlogConfig.ts"
 import Adaptors from "~/src/adaptors"
 import { useSiyuanApi } from "~/src/composables/useSiyuanApi.ts"
+import { usePreferenceSettingStore } from "~/src/stores/usePreferenceSettingStore.ts"
 import { LuteUtil } from "~/src/utils/luteUtil.ts"
+import { resolveImageUploadPolicy } from "~/src/utils/imageUploadPolicy.ts"
 
 const logger = createAppLogger("source-mode")
 const { t } = useAppI18n()
 const { kernelApi } = useSiyuanApi()
+const { getReadOnlyPublishPreferenceSetting } = usePreferenceSettingStore()
 
 /**
  * 预览入口的能力形状：由 BaseWebApi / BaseBlogApi 提供（与发布链路同源）
@@ -77,8 +80,10 @@ const formData = reactive({
   yamlContent: "",
   isSaved: true,
 
-  // 图片处理提示：正文含图片时，提示上传与链接替换在发布时进行
+  // 正文含图片时，提示上传与链接替换在发布时进行
   showImageNotice: false,
+  // 图片自动上传策略命中跳过（issue 2040）：不提供「上传并预览」入口
+  imageUploadSkipped: false,
   // 单平台场景（PicGo / 平台图床）且正文含图片时，可手动触发「上传并预览替换后的内容」；
   // 批量分发没有单平台上下文，不提供预览
   canPreviewUpload: false,
@@ -153,7 +158,6 @@ const onYamlContentFocus = (event: any) => {
 }
 
 const onYamlContentInput = (val: any) => {
-  logger.debug("仅在常规发布使用")
   formData.isSaved = false
   formData.syncStatus = "info"
   formData.syncMessage = "已修改"
@@ -165,15 +169,11 @@ const doSaveContentChange = () => {
     formData.yamlFormatObj.formatter,
     formData.yamlFormatObj.mdContent
   )
-  logger.debug("val =>", formData.yamlContent)
   try {
     const yamlObj = YamlUtil.yaml2Obj(formData.yamlFormatObj.formatter)
     formData.yamlFormatObj.yamlObj = yamlObj
     formData.siyuanPost = formData.yamlAdaptor.convertToAttr(formData.siyuanPost, formData.yamlFormatObj, formData.cfg)
     // 在这里用 emit 更新到父组件
-    logger.debug("准备emit =>", {
-      post: toRaw(formData.siyuanPost),
-    })
     // 修改过需要设置为手动，不再自动生成
     formData.siyuanPost.yamlType = YamlStrategy.Yaml_custom_hand
     emit("emitSyncPost", formData.siyuanPost)
@@ -212,7 +212,6 @@ const handlePostToHoHtml = async (post: Post) => {
     case YamlStrategy.Yaml_custom_hand: {
       // 按平台适配器重新生成 YAML，并保留已保存 YAML 里适配器不负责的字段（issue #2054）
       yfmObj = await buildPlatformYamlFormatObj(formData.yamlAdaptor, post, formData.cfg)
-      logger.debug("常规发布，按平台适配器生成 YAML, =>", formData.apiType)
       break
     }
 
@@ -225,7 +224,6 @@ const handlePostToHoHtml = async (post: Post) => {
       yfmObj.mdContent = post.markdown
       yfmObj.mdFullContent = YamlUtil.addYamlToMd(yfmObj.formatter, yfmObj.mdContent)
       yfmObj.htmlContent = post.html
-      logger.debug("未找到YAML适配器，将生成公共的YAML")
       break
     }
   }
@@ -233,7 +231,6 @@ const handlePostToHoHtml = async (post: Post) => {
   // 初始化
   formData.yamlFormatObj = yfmObj
   onYamlShowTypeChange(formData.stype)
-  logger.info("编辑模式到 YAML 的同步已完成")
 }
 
 /**
@@ -243,14 +240,37 @@ const handlePostToHoHtml = async (post: Post) => {
  * 正文包含图片且图床服务会处理图片时，提示此处显示的是原始 Markdown。
  */
 const initImageNotice = async () => {
-  // 图床服务为「不使用」时，图片不会被上传或替换，无需提示
-  const picbedService = (formData.cfg as CommonBlogConfig)?.picbedService
-  if (picbedService === PicbedServiceTypeEnum.None) {
-    return
-  }
   if (StrUtil.isEmptyString(formData.pageId)) {
     return
   }
+
+  // 图片自动上传策略命中跳过时，只提示「按设置不上传」，不提供上传预览（issue 2040）
+  try {
+    const policy = await resolveImageUploadPolicy({
+      kernelApi,
+      docId: formData.pageId,
+      rules: getReadOnlyPublishPreferenceSetting().value.imageUploadExcludeDirs,
+    })
+    formData.imageUploadSkipped = policy.skip
+  } catch (e) {
+    formData.imageUploadSkipped = false
+  }
+
+  // 图床服务为「不使用」或策略跳过时，图片不会被上传或替换
+  const picbedService = (formData.cfg as CommonBlogConfig)?.picbedService
+  const noUpload = picbedService === PicbedServiceTypeEnum.None || formData.imageUploadSkipped
+  if (noUpload) {
+    if (formData.imageUploadSkipped) {
+      try {
+        const imageBlocks = await kernelApi.getImageBlocksByID(formData.pageId)
+        formData.showImageNotice = (imageBlocks?.length ?? 0) > 0
+      } catch (e) {
+        // 提示属于辅助信息，读取失败不阻断源码展示
+      }
+    }
+    return
+  }
+
   try {
     const imageBlocks = await kernelApi.getImageBlocksByID(formData.pageId)
     formData.showImageNotice = (imageBlocks?.length ?? 0) > 0
@@ -258,7 +278,6 @@ const initImageNotice = async () => {
     formData.canPreviewUpload = formData.showImageNotice && !StrUtil.isEmptyString(formData.apiType)
   } catch (e) {
     // 提示属于辅助信息，读取失败不阻断源码展示
-    logger.warn("读取图片块失败，跳过源码模式图片提示", e)
   }
 }
 
@@ -278,6 +297,22 @@ const toggleImagePreview = async () => {
     formData.previewMode = false
     onYamlShowTypeChange(formData.stype)
     return
+  }
+  // 防御：发布策略可能在组件初始化后变化，点击前再确认一次，避免绕过「不自动上传」
+  try {
+    const policy = await resolveImageUploadPolicy({
+      kernelApi,
+      docId: formData.pageId,
+      rules: getReadOnlyPublishPreferenceSetting().value.imageUploadExcludeDirs,
+    })
+    if (policy.skip) {
+      formData.imageUploadSkipped = true
+      formData.canPreviewUpload = false
+      ElMessage.warning(t("imagePolicy.previewBlocked"))
+      return
+    }
+  } catch (e) {
+    // 策略读取失败时保持原行为，发布链路仍会再次判断
   }
   formData.previewLoading = true
   try {
@@ -323,9 +358,6 @@ const initPage = async () => {
     // 处理编辑模式到源码模式数据转换
     await handlePostToHoHtml(post)
 
-    logger.debug(`init Page in source mode, readonlyMode: ${formData.readonlyMode} =>`, {
-      siyuanPost: toRaw(formData.siyuanPost),
-    })
   } catch (e) {
     ElMessage.error(e.message)
     logger.error(t("main.opt.failure") + "=>", e)
@@ -361,7 +393,13 @@ onMounted(async () => {
     <el-form-item v-if="formData.showImageNotice">
       <el-alert :closable="false" class="top-yaml-tip image-preview-tip" type="warning">
         <template #title>
-          <span>{{ formData.previewMode ? t("yaml.image.preview.tip") : t("yaml.image.tip") }}</span>
+          <span>{{
+            formData.imageUploadSkipped
+              ? t("imagePolicy.previewTip")
+              : formData.previewMode
+                ? t("yaml.image.preview.tip")
+                : t("yaml.image.tip")
+          }}</span>
           <el-button
             v-if="formData.canPreviewUpload"
             link

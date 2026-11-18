@@ -7,11 +7,10 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { BlogConfig, Post, YamlConvertAdaptor, YamlFormatObj } from "zhi-blog-api"
-import { DateUtil, JsonUtil, ObjectUtil, StrUtil, YamlUtil } from "zhi-common"
+import { DateUtil, StrUtil, YamlUtil } from "zhi-common"
 import { CommonGithubConfig } from "~/src/adaptors/api/base/github/commonGithubConfig.ts"
-import { toRaw } from "vue"
+import { applyDynYamlCfg } from "~/src/adaptors/api/base/dynYamlConfig.ts"
 
 /**
  * Quartz平台的YAML解析器
@@ -21,10 +20,8 @@ import { toRaw } from "vue"
  * @since 0.8.1
  */
 class QuartzYamlConverterAdaptor extends YamlConvertAdaptor {
-  private readonly logger = createAppLogger("quartz-yaml-converter-adaptor")
 
   public convertToYaml(post: Post, yamlFormatObj?: YamlFormatObj, cfg?: BlogConfig): YamlFormatObj {
-    this.logger.debug("您正在使用 Quartz Yaml Converter", { post: toRaw(post) })
     // 没有的情况默认初始化一个
     if (!yamlFormatObj) {
       yamlFormatObj = new YamlFormatObj()
@@ -67,7 +64,6 @@ class QuartzYamlConverterAdaptor extends YamlConvertAdaptor {
           const created = DateUtil.formatIsoToZh(post.dateCreated.toISOString(), true)
           const datearr = created.split(" ")[0]
           const numarr = datearr.split("-")
-          this.logger.debug("created numarr=>", numarr)
           const y = numarr[0]
           const m = numarr[1]
           const d = numarr[2]
@@ -86,35 +82,26 @@ class QuartzYamlConverterAdaptor extends YamlConvertAdaptor {
       }
 
       // 上面是固定配置。下面是个性配置
-      const dynYamlCfg = JsonUtil.safeParse<any>(cfg?.dynYamlCfg ?? "{}", {})
-      if (ObjectUtil.isEmptyObject(dynYamlCfg)) {
+      applyDynYamlCfg(yamlFormatObj.yamlObj, cfg?.dynYamlCfg, post, {
         // Quartz 特定配置
-        yamlFormatObj.yamlObj.enableToc = true
-        yamlFormatObj.yamlObj.enableBackLinks = true
-      } else {
-        Object.keys(dynYamlCfg).forEach((key) => {
-          yamlFormatObj.yamlObj[key] = dynYamlCfg[key]
-        })
-      }
+        enableToc: true,
+        enableBackLinks: true,
+      })
     } else {
-      this.logger.info("yaml 已保存，不使用预设", { post: toRaw(post) })
     }
 
     // formatter
     let yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
-    this.logger.debug("yaml=>", yaml)
 
     yamlFormatObj.formatter = yaml
     yamlFormatObj.mdContent = post.markdown
     yamlFormatObj.mdFullContent = YamlUtil.addYamlToMd(yamlFormatObj.formatter, yamlFormatObj.mdContent)
     yamlFormatObj.htmlContent = post.html
-    this.logger.info("生成默认的YAML")
 
     return yamlFormatObj
   }
 
   public convertToAttr(post: Post, yamlFormatObj: YamlFormatObj, cfg?: BlogConfig): Post {
-    this.logger.debug("开始转换YAML到Post", yamlFormatObj)
 
     // 标题
     if (yamlFormatObj.yamlObj?.title) {
@@ -141,7 +128,6 @@ class QuartzYamlConverterAdaptor extends YamlConvertAdaptor {
     // 添加新的YAML
     post.yaml = YamlUtil.obj2Yaml(yamlFormatObj.yamlObj)
 
-    this.logger.debug("转换完成，post =>", post)
     return post
   }
 }
