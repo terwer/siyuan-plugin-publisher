@@ -33,7 +33,7 @@
     "@element-plus/icons-vue": "^2.3.2",
     "@iconify/json": "^2.2.557",
     "@tryfabric/martian": "^1.2.4",
-    "@vueuse/components": "^15.0.0",
+    "@vueuse/components": "^15.1.0",
     "@vueuse/core": "^15.1.0",
     "chatgpt": "^5.2.5",
     "cheerio": "^1.2.0",
