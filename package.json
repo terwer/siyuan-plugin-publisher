@@ -71,7 +71,7 @@
   },
   "devDependencies": {
     "@halo-dev/api-client": "^2.27.0",
-    "@terwer/eslint-config-custom": "^1.6.0",
+    "@terwer/eslint-config-custom": "^1.8.0",
     "@types/iframe-resizer": "^4.0.0",
     "@types/katex": "^0.16.8",
     "@types/lodash-es": "^4.17.12",
