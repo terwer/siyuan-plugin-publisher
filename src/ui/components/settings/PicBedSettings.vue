@@ -446,7 +446,7 @@ async function loadRows() {
     const setting = await getSetting()
     const dynJsonCfg = JsonUtil.safeParse<DynamicJsonCfg>(setting[DYNAMIC_CONFIG_KEY], {} as DynamicJsonCfg)
     const dynamicConfigArray = (dynJsonCfg?.totalCfg || []).filter((item) => item.platformType !== PlatformType.System)
-    const settledRows = await Promise.allSettled(dynamicConfigArray.map((item) => buildRow(item, setting)))
+    const settledRows = await Promise.allSettled(dynamicConfigArray.map((item) => buildRow(item)))
     const failedRows: Array<{ item: DynamicConfig; reason: unknown }> = []
 
     state.rows = settledRows.map((result, index) => {
@@ -603,9 +603,10 @@ async function saveUploaderConfig() {
   }
 }
 
-async function buildRow(item: DynamicConfig, setting: Record<string, any>) {
-  const storedCfg = JsonUtil.safeParse<Record<string, any>>(setting[item.platformKey], {} as Record<string, any>)
-  const cfg = (await Adaptors.getCfg(item.platformKey, storedCfg)) as BlogConfig
+async function buildRow(item: DynamicConfig) {
+  // 不传 storedCfg：否则会绕过平台配置类默认值，新增的能力字段（如
+  // remoteImageUploadSupported）在旧账号上读不到，开关不会展示。
+  const cfg = (await Adaptors.getCfg(item.platformKey)) as BlogConfig
   const resolvedService = (await getPicBedServiceType(cfg)) as PicBedServiceTypeEnum
   const picgoSupported = cfg.picgoPicbedSupported === true
   const bundledSupported = cfg.bundledPicbedSupported === true
@@ -679,8 +680,8 @@ async function savePicBedService(platformKey: string) {
 
   try {
     const setting = await getSetting()
-    const storedCfg = JsonUtil.safeParse<Record<string, any>>(setting[platformKey], {} as Record<string, any>)
-    const cfg = (await Adaptors.getCfg(platformKey, storedCfg)) as BlogConfig
+    // 同样使用合并了类默认值的配置，避免把新增能力字段丢掉。
+    const cfg = (await Adaptors.getCfg(platformKey)) as BlogConfig
     cfg.picbedService = target.picbedService
     if (target.remoteImageUploadSupported) {
       ;(cfg as unknown as RemoteImageUploadConfig).forceUploadRemoteImages = target.forceUploadRemoteImages === true

@@ -203,6 +203,9 @@ describe("PicBedSettings", () => {
 
     expect(mockUpdateSetting).toHaveBeenCalled()
     expect(mockManager.saveUploaderConfig).not.toHaveBeenCalled()
+    // 必须让 getCfg 自己合并平台配置类默认值，否则新增能力字段在旧账号上读不到
+    expect(mockGetCfg.mock.calls.every((call) => call.length === 1)).toBe(true)
+    expect(mockGetCfg).toHaveBeenCalledWith("metaweblog_Cnblogs")
   })
 
   it("shows field-level validation errors returned by the PicGo lib", async () => {

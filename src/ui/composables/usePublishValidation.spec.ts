@@ -20,10 +20,13 @@ import zhCN from "~/siyuan/i18n/zh_CN.json"
 
 const mockValidatePublish = vi.hoisted(() => vi.fn())
 const mockGetAdaptor = vi.hoisted(() => vi.fn())
+// 生产代码现在只传 key 调用 getCfg，由适配器层合并平台配置类默认值；
+// 测试里用当前 setting 模拟这个合并结果。
+const mockMergedCfg = vi.hoisted(() => ({ current: {} as Record<string, any> }))
 
 vi.mock("~/src/adaptors", () => ({
   default: {
-    getCfg: vi.fn(async (_key: string, storedCfg: any) => storedCfg),
+    getCfg: vi.fn(async (key: string) => mockMergedCfg.current[key] ?? {}),
     getAdaptor: mockGetAdaptor,
   },
 }))
@@ -44,6 +47,7 @@ const createDynCfg = (overrides: Partial<DynamicConfig> = {}) =>
   }) as DynamicConfig
 
 const mountHarness = (setting: Record<string, any>) => {
+  mockMergedCfg.current = setting
   let exposed!: ReturnType<typeof usePublishValidation>
   const Harness = defineComponent({
     setup() {
