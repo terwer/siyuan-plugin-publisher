@@ -232,6 +232,17 @@
                         {{ item.errorMessage || t("common.saveFailed") }}
                       </span>
                     </div>
+
+                    <!-- 外链图片转存（issue 1580）：只有平台适配器声明支持时才显示 -->
+                    <label v-if="item.remoteImageUploadSupported" class="syp-picbed-remote">
+                      <input
+                        v-model="item.forceUploadRemoteImages"
+                        type="checkbox"
+                        :disabled="isRemoteImageToggleDisabled(item)"
+                      />
+                      <span class="syp-picbed-remote__label">{{ t("picbed.remoteImage.label") }}</span>
+                      <span class="syp-picbed-remote__help">{{ remoteImageToggleHelp(item) }}</span>
+                    </label>
                   </div>
                 </div>
               </section>
@@ -298,6 +309,7 @@ import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { usePreferenceSettingStore } from "~/src/stores/usePreferenceSettingStore.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { sanitizeSensitiveForLog } from "~/src/utils/sensitiveLogSanitizer.ts"
+import type { RemoteImageUploadConfig } from "~/src/utils/remoteImageUpload.ts"
 import ImageUploadExcludeDirsSettings from "~/src/ui/components/settings/ImageUploadExcludeDirsSettings.vue"
 
 interface PicBedOption {
@@ -314,6 +326,8 @@ interface PicBedRow {
   supportText: string
   picbedService: PicBedServiceTypeEnum
   options: PicBedOption[]
+  remoteImageUploadSupported: boolean
+  forceUploadRemoteImages: boolean
   saveState: "idle" | "saving" | "saved" | "failed"
   errorMessage: string
 }
@@ -595,6 +609,10 @@ async function buildRow(item: DynamicConfig, setting: Record<string, any>) {
   const resolvedService = (await getPicBedServiceType(cfg)) as PicBedServiceTypeEnum
   const picgoSupported = cfg.picgoPicbedSupported === true
   const bundledSupported = cfg.bundledPicbedSupported === true
+  const remoteCfg = cfg as unknown as RemoteImageUploadConfig
+  // 平台必须声明支持外链转存，且至少有一种可上传图床时才展示开关
+  const remoteImageUploadSupported =
+    remoteCfg.remoteImageUploadSupported === true && (picgoSupported || bundledSupported)
 
   const options: PicBedOption[] = [
     { value: PicBedServiceTypeEnum.None, label: t("publisher.picbed.none") },
@@ -626,6 +644,8 @@ async function buildRow(item: DynamicConfig, setting: Record<string, any>) {
     supportText: buildSupportText(picgoSupported, bundledSupported),
     picbedService: (cfg.picbedService as PicBedServiceTypeEnum) || resolvedService || PicBedServiceTypeEnum.None,
     options,
+    remoteImageUploadSupported,
+    forceUploadRemoteImages: remoteImageUploadSupported && remoteCfg.forceUploadRemoteImages === true,
     saveState: "idle" as const,
     errorMessage: "",
   }
@@ -641,6 +661,8 @@ function buildFailedRow(item: DynamicConfig, error: unknown): PicBedRow {
     supportText: `${t("picbed.platformPreference.rowLoadFailed")}: ${message}`,
     picbedService: PicBedServiceTypeEnum.None,
     options: [{ value: PicBedServiceTypeEnum.None, label: t("publisher.picbed.none") }],
+    remoteImageUploadSupported: false,
+    forceUploadRemoteImages: false,
     saveState: "failed",
     errorMessage: message,
   }
@@ -660,6 +682,9 @@ async function savePicBedService(platformKey: string) {
     const storedCfg = JsonUtil.safeParse<Record<string, any>>(setting[platformKey], {} as Record<string, any>)
     const cfg = (await Adaptors.getCfg(platformKey, storedCfg)) as BlogConfig
     cfg.picbedService = target.picbedService
+    if (target.remoteImageUploadSupported) {
+      ;(cfg as unknown as RemoteImageUploadConfig).forceUploadRemoteImages = target.forceUploadRemoteImages === true
+    }
     setting[platformKey] = cfg
     await updateSetting(setting)
     target.saveState = "saved"
@@ -667,6 +692,29 @@ async function savePicBedService(platformKey: string) {
     target.saveState = "failed"
     target.errorMessage = error instanceof Error ? error.message : String(error ?? t("common.unknownError"))
   }
+}
+
+/**
+ * 外链转存开关是否禁用。
+ *
+ * 「不使用」时禁用；PicGo 链路依赖上游 zhi-siyuan-picgo 支持远程图片上传，
+ * 当前版本尚未提供，因此先只开放「平台图床」链路，避免开关看起来生效但实际
+ * 不上传。
+ */
+function isRemoteImageToggleDisabled(item: PicBedRow) {
+  return (
+    item.picbedService === PicBedServiceTypeEnum.None || item.picbedService === PicBedServiceTypeEnum.PicGo
+  )
+}
+
+function remoteImageToggleHelp(item: PicBedRow) {
+  if (item.picbedService === PicBedServiceTypeEnum.None) {
+    return t("picbed.remoteImage.disabledNone")
+  }
+  if (item.picbedService === PicBedServiceTypeEnum.PicGo) {
+    return t("picbed.remoteImage.disabledPicgo")
+  }
+  return t("picbed.remoteImage.help")
 }
 
 function buildSupportText(picgoSupported: boolean, bundledSupported: boolean) {
@@ -1034,7 +1082,7 @@ function stringifyDetails(input: unknown) {
   display grid
   grid-template-columns minmax(0, 1fr) 440px
   align-items center
-  gap 12px
+  gap 8px 12px
   padding 11px 12px
   border-bottom 1px solid $syp-bg-tertiary
 
@@ -1043,6 +1091,29 @@ function stringifyDetails(input: unknown) {
 
   &.is-disabled
     background $syp-bg-secondary
+
+.syp-picbed-remote
+  grid-column 1 / -1
+  display flex
+  align-items center
+  flex-wrap wrap
+  gap 6px 8px
+  font-size 12px
+  color $syp-text-secondary
+
+  input
+    margin 0
+    cursor pointer
+
+    &:disabled
+      cursor not-allowed
+
+.syp-picbed-remote__label
+  font-weight 700
+  color $syp-text-primary
+
+.syp-picbed-remote__help
+  color $syp-text-tertiary
 
 .syp-picbed-platform-main
   min-width 0

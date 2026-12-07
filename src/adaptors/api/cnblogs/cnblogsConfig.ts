@@ -43,6 +43,10 @@ class CnblogsConfig extends MetaweblogConfig {
     this.picgoPicbedSupported = true
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：博客园支持把正文里的第三方外链图片转存到自己的图床。
+    // 平台图床地址可能是 www.cnblogs.com、img*.cnblogs.com 等子域名，按站点判断。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = ["^https?://([a-z0-9-]+\\.)*cnblogs\\.com/"]
   }
 }
 

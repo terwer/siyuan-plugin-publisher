@@ -117,6 +117,8 @@ describe("PicBedSettings", () => {
       picbedService: "none",
       picgoPicbedSupported: true,
       bundledPicbedSupported: true,
+      remoteImageUploadSupported: true,
+      forceUploadRemoteImages: false,
     })
     mockManager.saveUploaderConfig.mockReturnValue({ ok: true, uploaderId: "github", errors: [] })
     mockCheckRuntime.mockResolvedValue({
@@ -223,6 +225,52 @@ describe("PicBedSettings", () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain("Missing required field token")
+  })
+
+  it("shows the remote image switch for declared platforms and disables it for \"none\"", async () => {
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes("disabled")).toBeDefined()
+  })
+
+  it("hides the remote image switch when the platform does not declare support", async () => {
+    mockGetCfg.mockResolvedValueOnce({
+      picbedService: "bundled",
+      picgoPicbedSupported: true,
+      bundledPicbedSupported: true,
+    })
+
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    expect(wrapper.find(".syp-picbed-remote").exists()).toBe(false)
+  })
+
+  it("persists the remote image switch together with the picbed choice", async () => {
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    await wrapper.find(".syp-picbed-control__select").setValue("bundled")
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.attributes("disabled")).toBeUndefined()
+    await toggle.setValue(true)
+    await wrapper.findAll("button").find((button) => button.text() === "保存")!.trigger("click")
+    await flushPromises()
+
+    expect(mockUpdateSetting).toHaveBeenCalled()
+    expect((mockSetting as any).metaweblog_Cnblogs).toMatchObject({
+      picbedService: "bundled",
+      forceUploadRemoteImages: true,
+    })
   })
 
   it("keeps the page usable when one platform preference fails to load", async () => {
