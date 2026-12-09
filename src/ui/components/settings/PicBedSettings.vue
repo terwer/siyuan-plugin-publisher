@@ -233,8 +233,8 @@
                       </span>
                     </div>
 
-                    <!-- 外链图片转存（issue 1580）：只有平台适配器声明支持时才显示 -->
-                    <label v-if="item.remoteImageUploadSupported" class="syp-picbed-remote">
+                    <!-- 外链图片转存（issue 1580）：平台图床已声明支持，或平台支持 PicGo 时显示 -->
+                    <label v-if="item.remoteImageUploadAvailable" class="syp-picbed-remote">
                       <input
                         v-model="item.forceUploadRemoteImages"
                         type="checkbox"
@@ -326,7 +326,10 @@ interface PicBedRow {
   supportText: string
   picbedService: PicBedServiceTypeEnum
   options: PicBedOption[]
-  remoteImageUploadSupported: boolean
+  picgoSupported: boolean
+  bundledSupported: boolean
+  remoteImageUploadDeclared: boolean
+  remoteImageUploadAvailable: boolean
   forceUploadRemoteImages: boolean
   saveState: "idle" | "saving" | "saved" | "failed"
   errorMessage: string
@@ -611,9 +614,10 @@ async function buildRow(item: DynamicConfig) {
   const picgoSupported = cfg.picgoPicbedSupported === true
   const bundledSupported = cfg.bundledPicbedSupported === true
   const remoteCfg = cfg as unknown as RemoteImageUploadConfig
-  // 平台必须声明支持外链转存，且至少有一种可上传图床时才展示开关
-  const remoteImageUploadSupported =
-    remoteCfg.remoteImageUploadSupported === true && (picgoSupported || bundledSupported)
+  // PicGo 链路由 zhi-siyuan-picgo 3.3.0+ 通用支持远程图片；平台图床只有适配器
+  // 显式声明 remoteImageUploadSupported 时才支持外链转存。
+  const remoteImageUploadDeclared = remoteCfg.remoteImageUploadSupported === true
+  const remoteImageUploadAvailable = picgoSupported || (bundledSupported && remoteImageUploadDeclared)
 
   const options: PicBedOption[] = [
     { value: PicBedServiceTypeEnum.None, label: t("publisher.picbed.none") },
@@ -645,8 +649,11 @@ async function buildRow(item: DynamicConfig) {
     supportText: buildSupportText(picgoSupported, bundledSupported),
     picbedService: (cfg.picbedService as PicBedServiceTypeEnum) || resolvedService || PicBedServiceTypeEnum.None,
     options,
-    remoteImageUploadSupported,
-    forceUploadRemoteImages: remoteImageUploadSupported && remoteCfg.forceUploadRemoteImages === true,
+    picgoSupported,
+    bundledSupported,
+    remoteImageUploadDeclared,
+    remoteImageUploadAvailable,
+    forceUploadRemoteImages: remoteImageUploadAvailable && remoteCfg.forceUploadRemoteImages === true,
     saveState: "idle" as const,
     errorMessage: "",
   }
@@ -662,7 +669,10 @@ function buildFailedRow(item: DynamicConfig, error: unknown): PicBedRow {
     supportText: `${t("picbed.platformPreference.rowLoadFailed")}: ${message}`,
     picbedService: PicBedServiceTypeEnum.None,
     options: [{ value: PicBedServiceTypeEnum.None, label: t("publisher.picbed.none") }],
-    remoteImageUploadSupported: false,
+    picgoSupported: false,
+    bundledSupported: false,
+    remoteImageUploadDeclared: false,
+    remoteImageUploadAvailable: false,
     forceUploadRemoteImages: false,
     saveState: "failed",
     errorMessage: message,
@@ -683,7 +693,7 @@ async function savePicBedService(platformKey: string) {
     // 同样使用合并了类默认值的配置，避免把新增能力字段丢掉。
     const cfg = (await Adaptors.getCfg(platformKey)) as BlogConfig
     cfg.picbedService = target.picbedService
-    if (target.remoteImageUploadSupported) {
+    if (target.remoteImageUploadAvailable) {
       ;(cfg as unknown as RemoteImageUploadConfig).forceUploadRemoteImages = target.forceUploadRemoteImages === true
     }
     setting[platformKey] = cfg
@@ -698,14 +708,21 @@ async function savePicBedService(platformKey: string) {
 /**
  * 外链转存开关是否禁用。
  *
- * 「不使用」时禁用；PicGo 链路依赖上游 zhi-siyuan-picgo 支持远程图片上传，
- * 当前版本尚未提供，因此先只开放「平台图床」链路，避免开关看起来生效但实际
- * 不上传。
+ * - 「不使用」不可用；
+ * - PicGo 链路由 zhi-siyuan-picgo 3.3.0+ 通用支持，平台不支持 PicGo 时禁用；
+ * - 平台图床链路要求平台适配器显式声明 remoteImageUploadSupported。
  */
 function isRemoteImageToggleDisabled(item: PicBedRow) {
-  return (
-    item.picbedService === PicBedServiceTypeEnum.None || item.picbedService === PicBedServiceTypeEnum.PicGo
-  )
+  if (item.picbedService === PicBedServiceTypeEnum.None) {
+    return true
+  }
+  if (item.picbedService === PicBedServiceTypeEnum.PicGo) {
+    return !item.picgoSupported || !state.picgoRuntime.ok
+  }
+  if (item.picbedService === PicBedServiceTypeEnum.Bundled) {
+    return !item.remoteImageUploadDeclared
+  }
+  return true
 }
 
 function remoteImageToggleHelp(item: PicBedRow) {
@@ -713,7 +730,13 @@ function remoteImageToggleHelp(item: PicBedRow) {
     return t("picbed.remoteImage.disabledNone")
   }
   if (item.picbedService === PicBedServiceTypeEnum.PicGo) {
-    return t("picbed.remoteImage.disabledPicgo")
+    if (!item.picgoSupported) {
+      return t("picbed.remoteImage.disabledPicgo")
+    }
+    return state.picgoRuntime.ok ? t("picbed.remoteImage.helpPicgo") : t("picbed.picgoConfig.runtimeError")
+  }
+  if (item.picbedService === PicBedServiceTypeEnum.Bundled && !item.remoteImageUploadDeclared) {
+    return t("picbed.remoteImage.disabledBundled")
   }
   return t("picbed.remoteImage.help")
 }

@@ -999,9 +999,26 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
         // ==========================
         // 使用 PicGo headless lib 上传图片
         // ==========================
-        // 图片替换
+        // 图片替换；外链转存开关同时适用于 PicGo 链路（zhi-siyuan-picgo 3.3.0+）
         try {
-          post.markdown = await this.picgoBridge.handlePicgo(id, post.markdown)
+          const picbedName = this.getPicbedServiceName(cfg)
+          const remoteCfg = cfg as BlogConfig & RemoteImageUploadConfig
+          const picgoResult = await this.picgoBridge.handlePicgo(id, post.markdown, {
+            includeRemoteImages: remoteCfg.forceUploadRemoteImages === true,
+          })
+          post.markdown = picgoResult.markdown
+          // 3.3.0 部分图片失败时仍会替换成功的图片并返回 flag=true，errmsg 作为警告汇总
+          for (const warning of picgoResult.warnings ?? []) {
+            const imgErrMsg = `PicGo 图床部分图片上传失败(使用${picbedName}): ${warning}`
+            this.logger.warn(imgErrMsg)
+            ;(post as any).imageUploadErrors = [...((post as any).imageUploadErrors ?? []), imgErrMsg]
+          }
+          for (const detail of picgoResult.warningDetails ?? []) {
+            ;(post as any).imageUploadErrorDetails = [
+              ...((post as any).imageUploadErrorDetails ?? []),
+              `PicGo 图床部分图片上传失败(使用${picbedName}): ${detail}`,
+            ]
+          }
         } catch (e: any) {
           const message = e?.message || e
           const diagnosticMessage = this.formatDiagnosticError(e)

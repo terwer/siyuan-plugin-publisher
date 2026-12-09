@@ -380,3 +380,83 @@ describe("BaseExtendApi 外链图片转存", () => {
     expect(api.newMediaObject).not.toHaveBeenCalled()
   })
 })
+
+describe("BaseExtendApi PicGo 外链图片转存", () => {
+  const remoteImage = "https://cdn.example.com/blog/picgo-cat.png"
+
+  const setupPicgoTransfer = (attrs: Record<string, any> = {}) => {
+    const context = createExtendApi(attrs)
+    const { extendApi, cfg } = context
+    ;(cfg as any).coverEnabled = false
+    ;(cfg as any).picbedService = PicbedServiceTypeEnum.PicGo
+    ;(cfg as any).forceUploadRemoteImages = true
+    const handlePicgo = vi.fn(async (_pageId: string, md: string, options?: any) => ({
+      markdown: options?.includeRemoteImages ? md.replace(remoteImage, "https://bed.example.com/picgo-cat.png") : md,
+      warnings: [] as string[],
+      warningDetails: [] as string[],
+    }))
+    ;(extendApi as any).picgoBridge = { handlePicgo }
+    return { ...context, handlePicgo }
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    usePreferenceSettingStore().getPublishPreferenceSetting().value.removeMdWidgetTag = false
+  })
+
+  it("passes includeRemoteImages=true and replaces the publish copy", async () => {
+    const { extendApi, publishCfg, handlePicgo } = setupPicgoTransfer()
+    const post = createPost(`# 正文\n\n![cat](${remoteImage})\n\n后续`)
+
+    const result = await extendApi.preEditPost(post, "doc-1", publishCfg)
+
+    expect(handlePicgo).toHaveBeenCalledWith("doc-1", expect.stringContaining(remoteImage), {
+      includeRemoteImages: true,
+    })
+    expect(result.markdown).toContain("https://bed.example.com/picgo-cat.png")
+    expect(post.markdown).toContain(remoteImage)
+  })
+
+  it("passes includeRemoteImages=false when the switch is off", async () => {
+    const { extendApi, cfg, publishCfg, handlePicgo } = setupPicgoTransfer()
+    ;(cfg as any).forceUploadRemoteImages = false
+    const post = createPost(`![cat](${remoteImage})`)
+
+    const result = await extendApi.preEditPost(post, "doc-1", publishCfg)
+
+    expect(handlePicgo).toHaveBeenCalledWith("doc-1", expect.any(String), { includeRemoteImages: false })
+    expect(result.markdown).toContain(remoteImage)
+  })
+
+  it("records partial failures as warnings without blocking the publish", async () => {
+    const { extendApi, publishCfg, handlePicgo } = setupPicgoTransfer()
+    handlePicgo.mockResolvedValueOnce({
+      markdown: `![ok](https://bed.example.com/ok.png)`,
+      warnings: ["图片上传失败: https://cdn.example.com/blog/bad.png"],
+      warningDetails: ["图片上传失败: https://cdn.example.com/blog/bad.png"],
+    })
+    const post = createPost(`![ok](${remoteImage})`)
+
+    const result = await extendApi.preEditPost(post, "doc-1", publishCfg)
+
+    expect(result.markdown).toContain("https://bed.example.com/ok.png")
+    const errors = (result as any).imageUploadErrors as string[]
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("PicGo 图床部分图片上传失败")
+    expect(errors[0]).toContain("bad.png")
+  })
+
+  it("records total failures without blocking the publish", async () => {
+    const { extendApi, publishCfg, handlePicgo } = setupPicgoTransfer()
+    handlePicgo.mockRejectedValueOnce(new Error("upload failed"))
+    const post = createPost(`![cat](${remoteImage})`)
+
+    const result = await extendApi.preEditPost(post, "doc-1", publishCfg)
+
+    expect(result.markdown).toContain(remoteImage)
+    const errors = (result as any).imageUploadErrors as string[]
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("PicGo 图床内核上传失败")
+  })
+})
