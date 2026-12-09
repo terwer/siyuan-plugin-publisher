@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.6.0](https://github.com/terwer/siyuan-plugin-publisher/compare/siyuan-plugin-publisher-v2.5.0...siyuan-plugin-publisher-v2.6.0) (2026-12-09)
+
+
+### Features
+
+* **picbed:** force-upload external images to the platform image bed ([#1580](https://github.com/terwer/siyuan-plugin-publisher/issues/1580)) ([#2132](https://github.com/terwer/siyuan-plugin-publisher/issues/2132)) ([c5c0534](https://github.com/terwer/siyuan-plugin-publisher/commit/c5c0534f12927e8f786108060f380f227a5b617e))
+
+
+### Bug Fixes
+
+* **deps:** bump @vueuse/components from 15.0.0 to 15.1.0 ([#2130](https://github.com/terwer/siyuan-plugin-publisher/issues/2130)) ([63d917b](https://github.com/terwer/siyuan-plugin-publisher/commit/63d917b1f2e22d273954f4b6bdd47bea6a05c090))
+* **deps:** bump @vueuse/core from 14.0.0 to 15.1.0 ([#2128](https://github.com/terwer/siyuan-plugin-publisher/issues/2128)) ([fa8e9af](https://github.com/terwer/siyuan-plugin-publisher/commit/fa8e9af439a2b00a929284be35dfb89c6bd23244))
+* **deps:** bump js-base64 from 3.9.6 to 3.9.7 ([#2126](https://github.com/terwer/siyuan-plugin-publisher/issues/2126)) ([4e8e01f](https://github.com/terwer/siyuan-plugin-publisher/commit/4e8e01fb0f7dfd7da7a5b720245fb6a7fdf6b77f))
+* **deps:** bump katex from 0.16.25 to 0.19.1 ([#2125](https://github.com/terwer/siyuan-plugin-publisher/issues/2125)) ([37fb4c0](https://github.com/terwer/siyuan-plugin-publisher/commit/37fb4c02900971ab0241a6f29fa47e79772008ce))
+* **deps:** bump vue from 3.5.45 to 3.5.47 ([#2129](https://github.com/terwer/siyuan-plugin-publisher/issues/2129)) ([26d9b1d](https://github.com/terwer/siyuan-plugin-publisher/commit/26d9b1d9225e2a00fedee8190ea8c4a407f8bd75))
+* **deps:** remove duplicate source-map-js entries from lockfile ([c052a97](https://github.com/terwer/siyuan-plugin-publisher/commit/c052a9778e3adc831da8717d8403c232faa734ac))
+* **publish:** apply YAML presets in source mode ([#1667](https://github.com/terwer/siyuan-plugin-publisher/issues/1667)) ([#2124](https://github.com/terwer/siyuan-plugin-publisher/issues/2124)) ([10e3b84](https://github.com/terwer/siyuan-plugin-publisher/commit/10e3b846a2fdd96d72cc19c1b9d004b054ac0532))
+
+
+### Miscellaneous
+
+* **deps-dev:** bump @terwer/eslint-config-custom from 1.6.0 to 1.8.0 ([#2131](https://github.com/terwer/siyuan-plugin-publisher/issues/2131)) ([40add97](https://github.com/terwer/siyuan-plugin-publisher/commit/40add97ad53c1be3f438fe3e861a4c360cf5f6b7))
+* **deps-dev:** bump @types/node from 24.19.2 to 26.6.11 ([#2127](https://github.com/terwer/siyuan-plugin-publisher/issues/2127)) ([ee07517](https://github.com/terwer/siyuan-plugin-publisher/commit/ee07517c0a4d866cdf5dc1ac12e50a04af9330c2))
+
 ## [2.5.0](https://github.com/terwer/siyuan-plugin-publisher/compare/siyuan-plugin-publisher-v2.4.0...siyuan-plugin-publisher-v2.5.0) (2026-11-27)
 ### Features
 * **cover:** resolve covers through the shared zhi contract ([#2092](https://github.com/terwer/siyuan-plugin-publisher/issues/2092)) ([7cd63a9](https://github.com/terwer/siyuan-plugin-publisher/commit/7cd63a965b33a4ec69ac6933899ae33e234e5874))
