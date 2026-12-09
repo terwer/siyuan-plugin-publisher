@@ -48,8 +48,8 @@ importers:
         specifier: ^3.9.6
         version: 3.9.6
       katex:
-        specifier: ^0.16.25
-        version: 0.16.25
+        specifier: ^0.19.1
+        version: 0.19.1
       lodash-es:
         specifier: 4.18.1
         version: 4.18.1
@@ -472,14 +472,14 @@ packages:
       search-insights:
         optional: true
 
-  '@dop251/types-goja_nodejs-buffer@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-RWaDBwsOPEtZhajOiOiMRIQYvQKZdtq9XrDhc49upOs3lIb5E9hj7AK90nUI9kI9qULQ4lDVvI94joTlDkH1Lg==}
+  '@dop251/types-goja_nodejs-buffer@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-QNR1XDG4sQXUoQQWC7lDOHHHrxXjOrE/e8lPjzdFI7KuPKrQPvS1i/gOF1XiuVKv6qDJi9Mce77RO2AI27Ie0A==}
 
-  '@dop251/types-goja_nodejs-global@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-nE+7cM9ncPqboXC6jJ60AJJghVfIwN1iXT2E8lgzLJ2LM8b6BjteDU49jq03XAl+8IJG8AuID/pt3D7w5zcCjg==}
+  '@dop251/types-goja_nodejs-global@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-RF5tgEmnp0BSt/CHyhS1rDMBjUYloEgJfHvQN7oqiI8CPh699rEwGTuJCSKcyIJC0ZExQ3HeZvv2a8rWNFHeog==}
 
-  '@dop251/types-goja_nodejs-url@0.0.0-20260918183711-b481721df8a2':
-    resolution: {integrity: sha512-o4k1jM2mA4lvmdPYYbDeslXQlfFb+ezk5T4HplpRW0lBTmABDIgBV/tbdXAhIkcEtL5jcQJ3Kgnw+N9E/WMFQw==}
+  '@dop251/types-goja_nodejs-url@0.0.0-20261204204235-85041cb04762':
+    resolution: {integrity: sha512-K6N48lDfHpzOoySJAUvOGyHCUoieDoJn5dWq199JBAwKu2sJqIXksJTNzrjXmVRXUhIxWwJ0GSsYqyrA1t2ONw==}
 
   '@edge-runtime/format@2.2.1':
     resolution: {integrity: sha512-JQTRVuiusQLNNLe2W9tnzBlV/GvSVcozLl4XZHk5swnRZ/v6jp8TqR8P7sqmJsQqblDZ3EztcWmLDbhRje/+8g==}
@@ -2565,6 +2565,10 @@ packages:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
 
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
+
   commander@2.20.3:
     resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
 
@@ -2648,6 +2652,10 @@ packages:
 
   cross-spawn@7.0.6:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+    engines: {node: '>= 8'}
+
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-browserify@3.12.1:
@@ -3252,8 +3260,8 @@ packages:
     resolution: {integrity: sha512-CYcENa+FtcUKLmhhqyctpclsq7QF38pKjZHsGNiSQF5r4FtoKDWabFDl3hzaEQMvT1LHEysw5twgLvpYYb4vbw==}
     engines: {node: ^10.12.0 || >=12.0.0}
 
-  flatted@3.4.4:
-    resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
+  flatted@3.6.1:
+    resolution: {integrity: sha512-y+dSAAo8rcx1/R6Z3XbZkNN2bou7nx+EhemVqSpklBZdLCxJbtCG4WnuGXrDanpFht8umbN0+4BLlf8wtDoLhg==}
 
   focus-trap@7.8.0:
     resolution: {integrity: sha512-/yNdlIkpWbM0ptxno3ONTuf+2g318kh2ez3KSeZN5dZ8YC6AAmgeWz+GasYYiBJPFaYcSAPeu4GfhUaChzIJXA==}
@@ -3349,6 +3357,7 @@ packages:
   glob@13.0.7:
     resolution: {integrity: sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -3710,8 +3719,8 @@ packages:
     resolution: {integrity: sha512-y+8btoc/CK70XqcHqjxiGWBOeIL8upbS0peTPXTvgrh21n1RiWWcIpSWM+4uXq+IAgNh9YYQWdc7LVDPDAEEAg==}
     hasBin: true
 
-  katex@0.16.25:
-    resolution: {integrity: sha512-woHRUZ/iF23GBP1dkDQMh1QBad9dmr8/PAwNA54VrSOVYgI12MAcE14TqnDdQOdzyEonGzMepYnqBMYdsoAr8Q==}
+  katex@0.19.1:
+    resolution: {integrity: sha512-jG8uKntjSEcm2EpQOh0XturpPuuC9r3Sq5HLHdsFdWZT27E672SF19QEi+of0/YeOy15lDgRhKvr5614uRrEfA==}
     hasBin: true
 
   keyv@4.5.4:
@@ -4808,6 +4817,10 @@ packages:
 
   source-map-js@1.2.4:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
+    engines: {node: '>=6.0.0'}
+
+  source-map-js@1.3.0:
+    resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
     engines: {node: '>=6.0.0'}
 
   source-map-support@0.5.21:
@@ -6155,15 +6168,15 @@ snapshots:
     transitivePeerDependencies:
       - '@algolia/client-search'
 
-  '@dop251/types-goja_nodejs-buffer@0.0.0-20260918183711-b481721df8a2':
+  '@dop251/types-goja_nodejs-buffer@0.0.0-20261204204235-85041cb04762':
     dependencies:
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
 
-  '@dop251/types-goja_nodejs-global@0.0.0-20260918183711-b481721df8a2': {}
+  '@dop251/types-goja_nodejs-global@0.0.0-20261204204235-85041cb04762': {}
 
-  '@dop251/types-goja_nodejs-url@0.0.0-20260918183711-b481721df8a2':
+  '@dop251/types-goja_nodejs-url@0.0.0-20261204204235-85041cb04762':
     dependencies:
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
 
   '@edge-runtime/format@2.2.1': {}
 
@@ -8288,6 +8301,8 @@ snapshots:
 
   commander@14.0.3: {}
 
+  commander@15.1.0: {}
+
   commander@2.20.3: {}
 
   commander@8.3.0: {}
@@ -8381,6 +8396,12 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
+  cross-spawn@7.1.2:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
+
   crypto-browserify@3.12.1:
     dependencies:
       browserify-cipher: 1.0.1
@@ -8415,7 +8436,7 @@ snapshots:
   css-tree@2.3.1:
     dependencies:
       mdn-data: 2.0.30
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   css-tree@3.1.0:
     dependencies:
@@ -8924,7 +8945,7 @@ snapshots:
       '@ungap/structured-clone': 1.4.0
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3
       doctrine: 3.0.0
       escape-string-regexp: 4.0.0
@@ -9083,11 +9104,11 @@ snapshots:
 
   flat-cache@3.2.0:
     dependencies:
-      flatted: 3.4.4
+      flatted: 3.6.1
       keyv: 4.5.4
       rimraf: 3.0.2
 
-  flatted@3.4.4: {}
+  flatted@3.6.1: {}
 
   focus-trap@7.8.0:
     dependencies:
@@ -9585,9 +9606,9 @@ snapshots:
     dependencies:
       commander: 2.20.3
 
-  katex@0.16.25:
+  katex@0.19.1:
     dependencies:
-      commander: 8.3.0
+      commander: 15.1.0
 
   keyv@4.5.4:
     dependencies:
@@ -10365,7 +10386,7 @@ snapshots:
     dependencies:
       nanoid: 3.3.20
       picocolors: 1.1.1
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
 
   preact@10.29.8: {}
 
@@ -10653,7 +10674,7 @@ snapshots:
     dependencies:
       chokidar: 4.0.3
       immutable: 5.2.1
-      source-map-js: 1.2.4
+      source-map-js: 1.3.0
     optionalDependencies:
       '@parcel/watcher': 2.6.0
     optional: true
@@ -10770,9 +10791,9 @@ snapshots:
 
   siyuan@1.3.0:
     dependencies:
-      '@dop251/types-goja_nodejs-buffer': 0.0.0-20260918183711-b481721df8a2
-      '@dop251/types-goja_nodejs-global': 0.0.0-20260918183711-b481721df8a2
-      '@dop251/types-goja_nodejs-url': 0.0.0-20260918183711-b481721df8a2
+      '@dop251/types-goja_nodejs-buffer': 0.0.0-20261204204235-85041cb04762
+      '@dop251/types-goja_nodejs-global': 0.0.0-20261204204235-85041cb04762
+      '@dop251/types-goja_nodejs-url': 0.0.0-20261204204235-85041cb04762
 
   slash@3.0.0: {}
 
@@ -10781,6 +10802,8 @@ snapshots:
   source-map-js@1.2.2: {}
 
   source-map-js@1.2.4: {}
+
+  source-map-js@1.3.0: {}
 
   source-map-support@0.5.21:
     dependencies:
