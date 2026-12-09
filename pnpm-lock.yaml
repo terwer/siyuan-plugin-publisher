@@ -117,8 +117,8 @@ importers:
         specifier: ^2.42.0
         version: 2.42.0(typescript@5.9.3)
       zhi-siyuan-picgo:
-        specifier: ^3.2.2
-        version: 3.2.2(typescript@5.9.3)
+        specifier: ^3.3.0
+        version: 3.3.0(typescript@5.9.3)
       zhi-xmlrpc-middleware:
         specifier: ^0.11.0
         version: 0.11.0(typescript@5.9.3)
@@ -5202,11 +5202,11 @@ packages:
   unist-util-visit@5.1.0:
     resolution: {integrity: sha512-m+vIdyeCOpdr/QeQCu2EzxX/ohgS8KbnPDgFni4dQsfSCtpz8UqDyY5GjRru8PDKuYn7Fq19j1CQ+nJSsGKOzg==}
 
-  universal-picgo-store@3.2.2:
-    resolution: {integrity: sha512-ufgyQXIUnHV4DpcTEMs92Yz1JZiri01KaPhurhzeVMAq9cCMSBqiZyu5F6KIFVJ4EthH87VmHnp0Tzz0J2aqkA==}
+  universal-picgo-store@3.3.0:
+    resolution: {integrity: sha512-A7v0odu6gvQzuLQSolPQBQ0uhcBk1492xEouCjcTMClwVJjOxSId5hKHu+jBlXgY16eFIwj8MC6IAzjtWjQPYg==}
 
-  universal-picgo@3.2.2:
-    resolution: {integrity: sha512-M5z910QGSOgyNn/89ElEAKbpMjuhERN6rO1c9OZbctekOvwXuXHfBlq1GMcAlJpW49ggCzpBm4xTe6VwM10YZw==}
+  universal-picgo@3.3.0:
+    resolution: {integrity: sha512-9MLCAxWsl/emfVcctZLp8PoI2yKnEh0ZHaNib2zq87+1yyRHwkmcZ/IffYiOfGVg+JnuyP1LQ0RT/nfWCRoYmg==}
 
   universal-user-agent@6.0.1:
     resolution: {integrity: sha512-yCzhz6FN2wU1NiiQRogkTQszlQSlpWaw8SvVegAc+bDxbzHgh1vX8uIe8OYyMH6DwH+sdTJsgMl36+mSMdRJIQ==}
@@ -5755,8 +5755,8 @@ packages:
   zhi-siyuan-api@2.42.0:
     resolution: {integrity: sha512-jscathc8xNUrVNTL0nHwPqaKAzzGSs7y1BBeXCXd1CfOQCIDGd0+uqO4836G9Zux8znS682hIo14CBhiiWleGg==}
 
-  zhi-siyuan-picgo@3.2.2:
-    resolution: {integrity: sha512-IVvBGZi40/z/h0lGqupkBKFi9s87ssP2aY5PY/6fhWiOFxEyyf7vNIiMoQaoq6FZluIPOAGLH15mKmD0kVe1ig==}
+  zhi-siyuan-picgo@3.3.0:
+    resolution: {integrity: sha512-NQrRZXnDfOezMf3g6FYyDGF33zY6fk7QHrAPxXoVEQDb9wGuWdUA9EmwteFIVXd3U8spj+zAaOozj2GYIQUJsg==}
 
   zhi-xmlrpc-middleware@0.11.0:
     resolution: {integrity: sha512-wNtTYTvwPpr+LxnL+JLADqionOZVx53ifDKIbybk7Fa3xtlF8sZB7KKzL9rh/KklKT2uUq+oRdS6rC0WZjlzgQ==}
@@ -11238,11 +11238,11 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.0.2
 
-  universal-picgo-store@3.2.2:
+  universal-picgo-store@3.3.0:
     dependencies:
       zhi-lib-base: 0.12.0
 
-  universal-picgo@3.2.2:
+  universal-picgo@3.3.0:
     dependencies:
       '@aws-sdk/client-s3': 3.1169.0
       '@aws-sdk/s3-request-presigner': 3.1169.0
@@ -11257,7 +11257,7 @@ snapshots:
       js-yaml: 5.5.0
       mime: 4.1.2
       queue: 7.0.0
-      universal-picgo-store: 3.2.2
+      universal-picgo-store: 3.3.0
       zhi-lib-base: 0.12.0
     transitivePeerDependencies:
       - debug
@@ -11816,10 +11816,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  zhi-siyuan-picgo@3.2.2(typescript@5.9.3):
+  zhi-siyuan-picgo@3.3.0(typescript@5.9.3):
     dependencies:
       js-md5: 0.8.3
-      universal-picgo: 3.2.2
+      universal-picgo: 3.3.0
       uuid: 9.0.1
       zhi-common: 1.40.0(typescript@5.9.3)
       zhi-device: 2.17.0

@@ -117,6 +117,8 @@ describe("PicBedSettings", () => {
       picbedService: "none",
       picgoPicbedSupported: true,
       bundledPicbedSupported: true,
+      remoteImageUploadSupported: true,
+      forceUploadRemoteImages: false,
     })
     mockManager.saveUploaderConfig.mockReturnValue({ ok: true, uploaderId: "github", errors: [] })
     mockCheckRuntime.mockResolvedValue({
@@ -201,6 +203,9 @@ describe("PicBedSettings", () => {
 
     expect(mockUpdateSetting).toHaveBeenCalled()
     expect(mockManager.saveUploaderConfig).not.toHaveBeenCalled()
+    // 必须让 getCfg 自己合并平台配置类默认值，否则新增能力字段在旧账号上读不到
+    expect(mockGetCfg.mock.calls.every((call) => call.length === 1)).toBe(true)
+    expect(mockGetCfg).toHaveBeenCalledWith("metaweblog_Cnblogs")
   })
 
   it("shows field-level validation errors returned by the PicGo lib", async () => {
@@ -223,6 +228,99 @@ describe("PicBedSettings", () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain("Missing required field token")
+  })
+
+  it("shows the remote image switch for declared platforms and disables it for \"none\"", async () => {
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes("disabled")).toBeDefined()
+  })
+
+  it("hides the remote image switch when the platform supports neither PicGo nor a declared bundled bed", async () => {
+    mockGetCfg.mockResolvedValueOnce({
+      picbedService: "none",
+      picgoPicbedSupported: false,
+      bundledPicbedSupported: false,
+    })
+
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    expect(wrapper.find(".syp-picbed-remote").exists()).toBe(false)
+  })
+
+  it("enables the switch for PicGo-only platforms and persists it", async () => {
+    mockGetCfg.mockResolvedValueOnce({
+      picbedService: "picgo",
+      picgoPicbedSupported: true,
+      bundledPicbedSupported: false,
+      remoteImageUploadSupported: false,
+      forceUploadRemoteImages: false,
+    })
+
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes("disabled")).toBeUndefined()
+    await toggle.setValue(true)
+    await wrapper.findAll("button").find((button) => button.text() === "保存")!.trigger("click")
+    await flushPromises()
+
+    expect((mockSetting as any).metaweblog_Cnblogs).toMatchObject({
+      picbedService: "picgo",
+      forceUploadRemoteImages: true,
+    })
+  })
+
+  it("shows but disables the switch for bundled beds that do not declare remote transfer", async () => {
+    mockGetCfg.mockResolvedValueOnce({
+      picbedService: "bundled",
+      picgoPicbedSupported: true,
+      bundledPicbedSupported: true,
+      remoteImageUploadSupported: false,
+      forceUploadRemoteImages: false,
+    })
+
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.exists()).toBe(true)
+    expect(toggle.attributes("disabled")).toBeDefined()
+    expect(wrapper.text()).toContain(zhCN["picbed.remoteImage.disabledBundled"])
+  })
+
+  it("persists the remote image switch together with the picbed choice", async () => {
+    const wrapper = mountPicbed()
+    await flushPromises()
+    await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+    await flushPromises()
+
+    await wrapper.find(".syp-picbed-control__select").setValue("bundled")
+    const toggle = wrapper.find(".syp-picbed-remote input")
+    expect(toggle.attributes("disabled")).toBeUndefined()
+    await toggle.setValue(true)
+    await wrapper.findAll("button").find((button) => button.text() === "保存")!.trigger("click")
+    await flushPromises()
+
+    expect(mockUpdateSetting).toHaveBeenCalled()
+    expect((mockSetting as any).metaweblog_Cnblogs).toMatchObject({
+      picbedService: "bundled",
+      forceUploadRemoteImages: true,
+    })
   })
 
   it("keeps the page usable when one platform preference fails to load", async () => {

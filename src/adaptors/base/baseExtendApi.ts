@@ -50,6 +50,20 @@ import { base64ToBuffer, path, remoteImageToBase64Info } from "~/src/utils/polyf
 import { shouldReadImageDirectly } from "~/src/utils/imageReadRoute.ts"
 import { sanitizeSensitiveForLog } from "~/src/utils/sensitiveLogSanitizer.ts"
 import { countLocalMarkdownImages, resolveImageUploadPolicy } from "~/src/utils/imageUploadPolicy.ts"
+import { hashRemoteImageSource, readRemoteImageCache, writeRemoteImageCache } from "~/src/utils/remoteImageCache.ts"
+import {
+  buildRemoteImageName,
+  describeRemoteImageError,
+  extractRemoteImageUrls,
+  formatByteSize,
+  getRemoteImageLabel,
+  isForceUploadRemoteImagesEnabled,
+  isPlatformImageUrl,
+  isSupportedRemoteImageMime,
+  replaceMarkdownImageUrls,
+  toDownloadableImageUrl,
+  type RemoteImageUploadConfig,
+} from "~/src/utils/remoteImageUpload.ts"
 import { buildPlatformYamlFormatObj } from "~/src/utils/platformYaml.ts"
 import { removeMarkdownHeadingNumbers, removeTitleNumber } from "~/src/utils/titleNumber.ts"
 import { removeHtmlBlocksFromSiyuanMarkdown } from "~/src/utils/siyuanHtmlBlockCleaner.ts"
@@ -898,10 +912,18 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
       return undefined
     }
 
+    // 预览链路只传 cfg，没有 dynCfg；从 posidKey 反推平台 key，避免不同平台共用空 key。
+    let fallbackPlatformKey = ""
+    try {
+      fallbackPlatformKey = getDynPlatformKeyFromPostidKey(this.cfg.posidKey)
+    } catch {
+      fallbackPlatformKey = ""
+    }
+
     return {
       kernelApi: this.kernelApi,
       docId: id,
-      platformKey: publishCfg?.dynCfg?.platformKey ?? "",
+      platformKey: publishCfg?.dynCfg?.platformKey || fallbackPlatformKey,
       endpoint: normalizeMediaCacheEndpoint(this.cfg.apiUrl || this.cfg.home || ""),
     }
   }
@@ -947,7 +969,7 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
     const cfg: BlogConfig = publishCfg?.cfg
     const dynCfg: DynamicConfig = publishCfg?.dynCfg
 
-    const post = _.cloneDeep(doc) as Post
+    let post = _.cloneDeep(doc) as Post
     const mediaCacheContext = this.buildMediaCacheContext(id, publishCfg)
     if (mediaCacheContext) {
       setMediaCacheContext(post, mediaCacheContext)
@@ -977,9 +999,26 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
         // ==========================
         // 使用 PicGo headless lib 上传图片
         // ==========================
-        // 图片替换
+        // 图片替换；外链转存开关同时适用于 PicGo 链路（zhi-siyuan-picgo 3.3.0+）
         try {
-          post.markdown = await this.picgoBridge.handlePicgo(id, post.markdown)
+          const picbedName = this.getPicbedServiceName(cfg)
+          const remoteCfg = cfg as BlogConfig & RemoteImageUploadConfig
+          const picgoResult = await this.picgoBridge.handlePicgo(id, post.markdown, {
+            includeRemoteImages: remoteCfg.forceUploadRemoteImages === true,
+          })
+          post.markdown = picgoResult.markdown
+          // 3.3.0 部分图片失败时仍会替换成功的图片并返回 flag=true，errmsg 作为警告汇总
+          for (const warning of picgoResult.warnings ?? []) {
+            const imgErrMsg = `PicGo 图床部分图片上传失败(使用${picbedName}): ${warning}`
+            this.logger.warn(imgErrMsg)
+            ;(post as any).imageUploadErrors = [...((post as any).imageUploadErrors ?? []), imgErrMsg]
+          }
+          for (const detail of picgoResult.warningDetails ?? []) {
+            ;(post as any).imageUploadErrorDetails = [
+              ...((post as any).imageUploadErrorDetails ?? []),
+              `PicGo 图床部分图片上传失败(使用${picbedName}): ${detail}`,
+            ]
+          }
         } catch (e: any) {
           const message = e?.message || e
           const diagnosticMessage = this.formatDiagnosticError(e)
@@ -998,15 +1037,19 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
         // ==========================
         // 使用平台上传图片
         // ==========================
+        const picbedName = this.getPicbedServiceName(cfg)
+
+        // 外链图片转存（issue #1580）：先把正文里的第三方外链图片上传到当前平台图床，
+        // 只替换本次发布内容；失败逐张收集，不阻断发布。
+        if (!skipAutoUpload) {
+          post = await this.transferRemoteImages(post, id, cfg, picbedName)
+        }
+
         let useMacro = false
         // 找到所有的图片
         const images = await this.getImagesFromMd(id, post.markdown)
-        if (images.length === 0) {
-          return post
-        }
         // 批量处理图片上传
         const urlMap = {}
-        const picbedName = this.getPicbedServiceName(cfg)
         for (const image of images) {
           try {
             const imageUrl = image.url
@@ -1059,27 +1102,29 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
           }
         }
 
-        // 图片替换
-        if (useMacro) {
-          // Confluence宏替换
-          for (const key in urlMap) {
-            if (urlMap.hasOwnProperty(key)) {
-              const regex = ImageUtils.genMdImageRegex(key)
-              post.markdown = post.markdown.replace(regex, urlMap[key])
+        // 图片替换（没有成功上传的图片时跳过，避免空正则扫描整篇正文）
+        if (Object.keys(urlMap).length > 0) {
+          if (useMacro) {
+            // Confluence宏替换
+            for (const key in urlMap) {
+              if (urlMap.hasOwnProperty(key)) {
+                const regex = ImageUtils.genMdImageRegex(key)
+                post.markdown = post.markdown.replace(regex, urlMap[key])
+              }
             }
+          } else {
+            // 其他链接替换
+            const pictureReplacePattern = new RegExp(
+              Object.keys(urlMap)
+                .map((key) => ImageUtils.escapeRegExp(key))
+                .join("|"),
+              "g"
+            )
+            const replaceUrl = (match: string): string => {
+              return urlMap[match] || match
+            }
+            post.markdown = post.markdown.replace(pictureReplacePattern, replaceUrl)
           }
-        } else {
-          // 其他链接替换
-          const pictureReplacePattern = new RegExp(
-            Object.keys(urlMap)
-              .map((key) => ImageUtils.escapeRegExp(key))
-              .join("|"),
-            "g"
-          )
-          const replaceUrl = (match: string): string => {
-            return urlMap[match] || match
-          }
-          post.markdown = post.markdown.replace(pictureReplacePattern, replaceUrl)
         }
         break
       }
@@ -1091,6 +1136,127 @@ class BaseExtendApi extends WebApi implements IBlogApi, IWebApi {
     // 利用 lute 把 md 转换成 html（公式先输出结构化标记，发布前按平台统一渲染）
     post.html = LuteUtil.mdToHtml(post.markdown, { mathMarkers: true })
 
+    return post
+  }
+
+  /**
+   * 外链图片转存：把正文中的第三方外链图片下载后上传到当前平台图床。
+   *
+   * 行为约束（issue #1580）：
+   * - 只处理正文里的 http(s) 外链，思源本地资源交给原有链路；
+   * - 已经在当前平台图床的图片跳过；
+   * - 同一文档、同一平台重复发布时复用文档属性里的缓存；
+   * - 单张失败只记录错误，不阻断整篇发布；
+   * - 只替换发布用的 Markdown 副本，不回写思源正文和原图链接。
+   *
+   * @param doc - 要处理的文章
+   * @param id - 思源文档 ID
+   * @param cfg - 当前平台配置
+   * @param picbedName - 图床名称（用于错误提示）
+   */
+  private async transferRemoteImages(
+    doc: Post,
+    id: string,
+    cfg: BlogConfig,
+    picbedName: string
+  ): Promise<Post> {
+    const remoteCfg = cfg as BlogConfig & RemoteImageUploadConfig
+    if (!isForceUploadRemoteImagesEnabled(remoteCfg)) {
+      return doc
+    }
+
+    const post = doc
+    const excludedUrlPrefixes = [this.getSiyuanApiBaseUrl()]
+    if (typeof window !== "undefined" && window.location?.origin) {
+      excludedUrlPrefixes.push(window.location.origin)
+    }
+
+    const remoteUrls = extractRemoteImageUrls(post.markdown, {
+      excludeUrlPrefixes: excludedUrlPrefixes.filter(Boolean),
+    })
+    if (remoteUrls.length === 0) {
+      return post
+    }
+
+    const pendingUrls = remoteUrls.filter((url) => !isPlatformImageUrl(url, remoteCfg))
+    const skippedCount = remoteUrls.length - pendingUrls.length
+    if (pendingUrls.length === 0) {
+      this.logger.info(
+        `[remote-image] skip doc=${id || "-"} images=${remoteUrls.length} alreadyOnPlatform=${skippedCount}`
+      )
+      return post
+    }
+
+    const context = getMediaCacheContext(post) ?? this.buildMediaCacheContext(id)
+    const cache = context ? await readRemoteImageCache(context, "bundled") : undefined
+    const urlMap: Record<string, string> = Object.create(null)
+    let uploadedCount = 0
+    let reusedCount = 0
+    let failedCount = 0
+
+    for (const sourceUrl of pendingUrls) {
+      const sourceKey = sourceUrl.trim()
+      const cacheKey = hashRemoteImageSource(sourceKey)
+      const cached = cache?.items?.[cacheKey]
+      if (cached && cached.source === sourceKey && cached.url) {
+        urlMap[sourceUrl] = cached.url
+        reusedCount++
+        continue
+      }
+
+      let bitsLength = 0
+      try {
+        const base64Info = await this.readFileToBase64(toDownloadableImageUrl(sourceUrl))
+        const mimeType = String(base64Info?.mimeType ?? "")
+        if (!isSupportedRemoteImageMime(mimeType)) {
+          throw new Error(`返回内容不是支持的图片格式（${mimeType || "未知"}），可能被防盗链或需要登录`)
+        }
+        const imageBase64 = String(base64Info?.imageBase64 ?? "")
+        if (!imageBase64) {
+          throw new Error("图片下载结果为空")
+        }
+
+        const bits = base64ToBuffer(imageBase64)
+        bitsLength = Number(bits?.length ?? bits?.byteLength ?? 0)
+        const name = buildRemoteImageName(sourceUrl, mimeType, cacheKey)
+        const mediaObject = this.createMediaObject(post, name, mimeType || "application/octet-stream", bits)
+        const attachment = await this.api.newMediaObject(mediaObject)
+        const platformUrl = attachment?.url ?? attachment?.link
+        if (StrUtil.isEmptyString(platformUrl)) {
+          throw new Error("平台未返回图片地址")
+        }
+
+        urlMap[sourceUrl] = platformUrl
+        if (cache) {
+          cache.items[cacheKey] = { source: sourceKey, url: platformUrl, updatedAt: Date.now() }
+        }
+        uploadedCount++
+      } catch (e) {
+        failedCount++
+        const reason = describeRemoteImageError(e)
+        const sizeHint = bitsLength > 0 ? `（${formatByteSize(bitsLength)}）` : ""
+        const label = getRemoteImageLabel(sourceUrl)
+        const summary = `外链图片 ${label} 转存失败(使用${picbedName}): ${reason}${sizeHint}`
+        this.logger.warn(`[remote-image] ${summary} url=${sourceUrl}`, e)
+        ;(post as any).imageUploadErrors = [...((post as any).imageUploadErrors ?? []), summary]
+        ;(post as any).imageUploadErrorDetails = [
+          ...((post as any).imageUploadErrorDetails ?? []),
+          `外链图片 ${sourceUrl} 转存失败(使用${picbedName}): ${this.formatDiagnosticError(e)}`,
+        ]
+      }
+    }
+
+    if (cache && uploadedCount > 0 && context) {
+      await writeRemoteImageCache(context, "bundled", cache)
+    }
+    if (Object.keys(urlMap).length > 0) {
+      post.markdown = replaceMarkdownImageUrls(post.markdown, urlMap)
+    }
+
+    this.logger.info(
+      `[remote-image] done doc=${id || "-"} remote=${remoteUrls.length} skipped=${skippedCount} ` +
+        `uploaded=${uploadedCount} reused=${reusedCount} failed=${failedCount}`
+    )
     return post
   }
 
