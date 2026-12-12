@@ -7,7 +7,7 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { ImageItem, ImageParser, ParsedImage, SiyuanPicGo } from "zhi-siyuan-picgo"
+import { ImageItem, ImageParser, ParsedImage, SIYUAN_PICGO_FILE_MAP_KEY, SiyuanPicGo } from "zhi-siyuan-picgo"
 import { useSiyuanApi } from "~/src/composables/useSiyuanApi.ts"
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { StrUtil } from "zhi-common"
@@ -17,12 +17,68 @@ import {
   formatPublisherPicgoError,
   getPublisherPicgoManager,
 } from "~/src/composables/usePublisherPicgoManager.ts"
+import { countLocalMarkdownImages } from "~/src/utils/imageUploadPolicy.ts"
+import { extractRemoteImageUrls, replaceMarkdownImageUrls } from "~/src/utils/remoteImageUpload.ts"
 
 type SiyuanConfigBridge = {
   apiUrl?: string
   password?: string
   cookie?: string
   [key: string]: unknown
+}
+
+/** PicGo 处理后的 Markdown 与部分失败信息。 */
+export interface PicgoMarkdownResult {
+  markdown: string
+  /** 部分图片上传失败时的可读摘要；不阻断整篇发布。 */
+  warnings: string[]
+  /** 部分失败诊断详情。 */
+  warningDetails: string[]
+}
+
+/** PicGo 处理选项。 */
+export interface PicgoMarkdownOptions {
+  /** 是否把正文中已有的外链图片也上传到图床（zhi-siyuan-picgo 3.3.0+）。 */
+  includeRemoteImages?: boolean
+}
+
+const emptyPicgoResult = (markdown: string): PicgoMarkdownResult => ({
+  markdown,
+  warnings: [],
+  warningDetails: [],
+})
+
+interface PicgoFileMapItem {
+  originUrl?: string
+  url?: string
+}
+
+/**
+ * 从 PicGo 文档级文件映射中构造「已上传地址 → 源地址」的反向表。
+ *
+ * zhi-siyuan-picgo 的缓存键是源 URL 哈希；如果正文里已经是上一次发布后的图床
+ * 地址，先换回源地址再交给 PicGo，命中它自己的文件映射缓存，避免把已在本平台
+ * 图床的图片再上传一次。
+ */
+const buildPicgoBedUrlToSourceMap = (attrs: Record<string, any>): Map<string, string> => {
+  const result = new Map<string, string>()
+  const raw = attrs?.[SIYUAN_PICGO_FILE_MAP_KEY]
+  if (!raw) {
+    return result
+  }
+
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw
+    for (const item of Object.values(parsed ?? {})) {
+      const cached = item as PicgoFileMapItem
+      if (cached?.originUrl && cached?.url && cached.originUrl !== cached.url && !result.has(cached.url)) {
+        result.set(cached.url, cached.originUrl)
+      }
+    }
+  } catch {
+    // 文件映射损坏时忽略，按原正文处理
+  }
+  return result
 }
 
 /**
@@ -40,10 +96,16 @@ const usePicgoBridge = () => {
    *
    * @param pageId - 页面ID
    * @param mdContent - 正文，如果为空，会用 pageId 去获取最新
+   * @param options - 上传选项；includeRemoteImages 为 true 时同时处理外链图片
    */
-  const handlePicgo = async (pageId: string, mdContent?: string) => {
+  const handlePicgo = async (
+    pageId: string,
+    mdContent?: string,
+    options?: PicgoMarkdownOptions
+  ): Promise<PicgoMarkdownResult> => {
     let md: string = mdContent
     const picgoErrMsg = "文档可能已经成功发布，但是 PicGo 图床内核上传失败，详细信息=>"
+    const includeRemoteImages = options?.includeRemoteImages === true
 
     try {
       if (StrUtil.isEmptyString(md)) {
@@ -52,33 +114,58 @@ const usePicgoBridge = () => {
         md = siyuanPost.markdown
       }
 
-      // 文章中没有图片时直接返回：无需初始化图床内核，也无需校验 uploader 配置（issue #2050）
-      const imageBlocks = await kernelApi.getImageBlocksByID(pageId)
-      if (imageBlocks.length === 0) {
-        return md
+      // 以发布正文判断是否有本地图片：数据库块、嵌入块中的图片不属于思源的图片块，
+      // 不能再用 getImageBlocksByID 判断，否则会误判为无图片而跳过上传（issue #1999）。
+      // 开启外链转存后还要统计第三方外链图片，否则纯外链文档会跳过上传（issue #1580）。
+      // 完全没有图片时无需初始化图床内核，也无需校验 uploader 配置（issue #2050）。
+      const excludedUrlPrefixes = [
+        siyuanConfig.apiUrl ?? "",
+        typeof window !== "undefined" ? window.location?.origin ?? "" : "",
+      ].filter(Boolean)
+      const localImageCount = countLocalMarkdownImages(md)
+      const remoteImageUrls = includeRemoteImages
+        ? extractRemoteImageUrls(md, { excludeUrlPrefixes: excludedUrlPrefixes })
+        : []
+      if (localImageCount + remoteImageUrls.length === 0) {
+        return emptyPicgoResult(md)
       }
 
       const attrs = await kernelApi.getBlockAttrs(pageId)
-      const siyuanData = {
-        pageId: pageId,
-        meta: attrs,
-      }
-
       const picgoManager = await getPublisherPicgoManager()
-      const picgoPostResult = await picgoManager.uploadMarkdownImages(siyuanData.pageId, siyuanData.meta, md)
-      // 有图片才上传
+      // 正文里已经是上次发布后的 PicGo 图床地址时，先换回源地址，让 PicGo 命中
+      // 自己的文件映射缓存（缓存键是源 URL 哈希），避免重复上传。
+      let mdForUpload = md
+      if (includeRemoteImages) {
+        const bedUrlToSource = buildPicgoBedUrlToSourceMap(attrs)
+        if (bedUrlToSource.size > 0) {
+          const rewriteMap: Record<string, string> = Object.create(null)
+          for (const imageUrl of remoteImageUrls) {
+            const sourceUrl = bedUrlToSource.get(imageUrl)
+            if (sourceUrl && sourceUrl !== imageUrl) {
+              rewriteMap[imageUrl] = sourceUrl
+            }
+          }
+          if (Object.keys(rewriteMap).length > 0) {
+            mdForUpload = replaceMarkdownImageUrls(md, rewriteMap)
+          }
+        }
+      }
+      // 图片发现、上传与链接替换统一由 zhi-siyuan-picgo 处理（3.2.1+ 已支持数据库图片，
+      // 3.3.0+ 支持通过 includeRemoteImages 上传外链图片）。
+      const picgoPostResult = await picgoManager.uploadMarkdownImages(pageId, attrs, mdForUpload, {
+        includeRemoteImages,
+      })
       if (picgoPostResult.hasImages) {
-        // const picgoImageTip = `检测到图片，将使用 PicGo 自动上传图片，若图片较多可能会较慢请耐心等待`
-        // await kernelApi.pushMsg({
-        //   msg: picgoImageTip,
-        //   timeout: 3000,
-        // })
-        if (picgoPostResult.flag) {
-          md = picgoPostResult.mdContent
-        } else {
+        if (!picgoPostResult.flag) {
           throw new Error(picgoPostResult.errmsg || "PicGo headless upload failed")
         }
-      } else {
+        md = picgoPostResult.mdContent || md
+        // 3.3.0 在部分图片失败时仍会替换成功的图片并返回 flag=true；
+        // errmsg 记录失败原因，这里作为发布警告回传，不阻断整篇。
+        const warning = String(picgoPostResult.errmsg ?? "").trim()
+        if (warning) {
+          return { markdown: md, warnings: [warning], warningDetails: [warning] }
+        }
       }
     } catch (e) {
       const formatted = formatPublisherPicgoError(e)
@@ -89,7 +176,7 @@ const usePicgoBridge = () => {
       throw error
     }
 
-    return md
+    return emptyPicgoResult(md)
   }
 
   /**

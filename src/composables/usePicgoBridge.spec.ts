@@ -9,17 +9,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mockGetBlockAttrs = vi.hoisted(() => vi.fn(async () => ({})))
-const mockGetImageBlocksByID = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
+const mockGetBlockAttrs = vi.hoisted(() => vi.fn(async () => ({ box: "nb" }) as Record<string, any>))
 const mockGetPost = vi.hoisted(() => vi.fn(async () => ({ markdown: "from siyuan" })))
 const mockGetPublisherPicgoManager = vi.hoisted(() => vi.fn())
 
 vi.mock("~/src/composables/useSiyuanApi.ts", () => ({
   useSiyuanApi: () => ({
-    siyuanConfig: { apiUrl: "" },
+    siyuanConfig: { apiUrl: "http://kernel" },
     kernelApi: {
       getBlockAttrs: mockGetBlockAttrs,
-      getImageBlocksByID: mockGetImageBlocksByID,
     },
     blogApi: {
       getPost: mockGetPost,
@@ -32,56 +30,153 @@ vi.mock("~/src/composables/usePublisherPicgoManager.ts", () => ({
   formatPublisherPicgoError: (error: unknown) => ({
     summary: String((error as any)?.message ?? error),
     details: "",
-    fieldErrors: [],
+    fieldErrors: (error as any)?.errors ?? [],
   }),
 }))
 
 import { usePicgoBridge } from "~/src/composables/usePicgoBridge.ts"
 
+const databaseTableMarkdown =
+  "|图片|主键|\n| --- | --- |\n|![cat.png](assets/cat.png)|测试行|"
+const remoteImage = "https://cdn.example.com/blog/remote-cat.png"
+
 describe("usePicgoBridge.handlePicgo", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockGetBlockAttrs.mockResolvedValue({ box: "nb" })
+    mockGetPost.mockResolvedValue({ markdown: "from siyuan" })
   })
 
   it("returns the markdown without touching the picgo runtime when the post has no images", async () => {
-    mockGetImageBlocksByID.mockResolvedValueOnce([])
     const { handlePicgo } = usePicgoBridge()
 
-    const md = await handlePicgo("page-1", "plain markdown")
+    const result = await handlePicgo("page-1", "plain markdown")
 
-    expect(md).toBe("plain markdown")
-    expect(mockGetImageBlocksByID).toHaveBeenCalledWith("page-1")
+    expect(result.markdown).toBe("plain markdown")
+    expect(result.warnings).toEqual([])
     expect(mockGetPublisherPicgoManager).not.toHaveBeenCalled()
     expect(mockGetBlockAttrs).not.toHaveBeenCalled()
   })
 
-  it("reads the post from siyuan when no markdown is provided and there are no images", async () => {
-    mockGetImageBlocksByID.mockResolvedValueOnce([])
-    mockGetPost.mockResolvedValueOnce({ markdown: "from siyuan" })
+  it("does not upload remote-only posts when includeRemoteImages is off", async () => {
     const { handlePicgo } = usePicgoBridge()
 
-    const md = await handlePicgo("page-1")
+    const result = await handlePicgo("page-1", `![remote](${remoteImage})`)
 
-    expect(mockGetPost).toHaveBeenCalledWith("page-1")
-    expect(md).toBe("from siyuan")
+    expect(result.markdown).toBe(`![remote](${remoteImage})`)
     expect(mockGetPublisherPicgoManager).not.toHaveBeenCalled()
   })
 
-  it("uploads through the picgo runtime when the post contains images", async () => {
-    mockGetImageBlocksByID.mockResolvedValueOnce([{ id: "block-1" }])
-    mockGetBlockAttrs.mockResolvedValueOnce({ box: "nb" })
+  it("uploads remote-only posts when includeRemoteImages is on", async () => {
     const uploadMarkdownImages = vi.fn(async () => ({
       flag: true,
       hasImages: true,
-      mdContent: "![a](https://bed/a.png)",
+      mdContent: `![remote](https://bed.example.com/remote-cat.png)`,
       errmsg: "",
     }))
     mockGetPublisherPicgoManager.mockResolvedValueOnce({ uploadMarkdownImages })
     const { handlePicgo } = usePicgoBridge()
 
-    const md = await handlePicgo("page-1", "![a](assets/a.png)")
+    const result = await handlePicgo("page-1", `![remote](${remoteImage})`, { includeRemoteImages: true })
 
-    expect(uploadMarkdownImages).toHaveBeenCalledWith("page-1", { box: "nb" }, "![a](assets/a.png)")
-    expect(md).toBe("![a](https://bed/a.png)")
+    expect(mockGetBlockAttrs).toHaveBeenCalledWith("page-1")
+    expect(uploadMarkdownImages).toHaveBeenCalledWith("page-1", { box: "nb" }, `![remote](${remoteImage})`, {
+      includeRemoteImages: true,
+    })
+    expect(result.markdown).toContain("https://bed.example.com/remote-cat.png")
+  })
+
+  it("reads the post from siyuan when no markdown is provided and there are no images", async () => {
+    mockGetPost.mockResolvedValueOnce({ markdown: "from siyuan" })
+    const { handlePicgo } = usePicgoBridge()
+
+    const result = await handlePicgo("page-1")
+
+    expect(mockGetPost).toHaveBeenCalledWith("page-1")
+    expect(result.markdown).toBe("from siyuan")
+    expect(mockGetPublisherPicgoManager).not.toHaveBeenCalled()
+  })
+
+  it("uploads database resource images and forwards the default includeRemoteImages=false option", async () => {
+    const uploadMarkdownImages = vi.fn(async () => ({
+      flag: true,
+      hasImages: true,
+      mdContent: databaseTableMarkdown.replace("assets/cat.png", "https://bed/cat.png"),
+      errmsg: "",
+    }))
+    mockGetPublisherPicgoManager.mockResolvedValueOnce({ uploadMarkdownImages })
+    const { handlePicgo } = usePicgoBridge()
+
+    const result = await handlePicgo("page-1", databaseTableMarkdown)
+
+    expect(mockGetBlockAttrs).toHaveBeenCalledWith("page-1")
+    expect(uploadMarkdownImages).toHaveBeenCalledWith("page-1", { box: "nb" }, databaseTableMarkdown, {
+      includeRemoteImages: false,
+    })
+    expect(result.markdown).toContain("https://bed/cat.png")
+    expect(result.markdown).not.toContain("assets/cat.png")
+  })
+
+  it("maps already-uploaded bed URLs back to source URLs so PicGo reuses its file-map cache", async () => {
+    const bedUrl = "https://bed.example.com/remote-cat.png"
+    mockGetBlockAttrs.mockResolvedValueOnce({
+      box: "nb",
+      "custom-picgo-file-map-key": JSON.stringify({
+        abc12345: {
+          originUrl: remoteImage,
+          url: bedUrl,
+          isLocal: false,
+        },
+      }),
+    })
+    const uploadMarkdownImages = vi.fn(async (_pageId: string, _attrs: any, md: string) => ({
+      flag: true,
+      hasImages: true,
+      mdContent: md.replace(remoteImage, bedUrl),
+      errmsg: "",
+    }))
+    mockGetPublisherPicgoManager.mockResolvedValueOnce({ uploadMarkdownImages })
+    const { handlePicgo } = usePicgoBridge()
+
+    const result = await handlePicgo("page-1", `![remote](${bedUrl})`, { includeRemoteImages: true })
+
+    // 传给 PicGo 的是源地址，PicGo 按源地址哈希命中缓存并返回已上传地址
+    expect(uploadMarkdownImages).toHaveBeenCalledWith(
+      "page-1",
+      expect.objectContaining({ "custom-picgo-file-map-key": expect.any(String) }),
+      `![remote](${remoteImage})`,
+      { includeRemoteImages: true }
+    )
+    expect(result.markdown).toContain(bedUrl)
+  })
+
+  it("returns partial failures as warnings while keeping the replaced markdown", async () => {
+    const uploadMarkdownImages = vi.fn(async () => ({
+      flag: true,
+      hasImages: true,
+      mdContent: `![ok](https://bed.example.com/ok.png)`,
+      errmsg: "图片上传失败: https://cdn.example.com/blog/bad.png",
+    }))
+    mockGetPublisherPicgoManager.mockResolvedValueOnce({ uploadMarkdownImages })
+    const { handlePicgo } = usePicgoBridge()
+
+    const result = await handlePicgo("page-1", `![ok](${remoteImage})`, { includeRemoteImages: true })
+
+    expect(result.markdown).toContain("https://bed.example.com/ok.png")
+    expect(result.warnings).toEqual(["图片上传失败: https://cdn.example.com/blog/bad.png"])
+    expect(result.warningDetails).toHaveLength(1)
+  })
+
+  it("surfaces the picgo upload error when the library reports a failed image", async () => {
+    const uploadMarkdownImages = vi.fn(async () => ({
+      flag: false,
+      hasImages: true,
+      mdContent: databaseTableMarkdown,
+      errmsg: "upload failed",
+    }))
+    mockGetPublisherPicgoManager.mockResolvedValueOnce({ uploadMarkdownImages })
+    const { handlePicgo } = usePicgoBridge()
+
+    await expect(handlePicgo("page-1", databaseTableMarkdown)).rejects.toThrow("upload failed")
   })
 })

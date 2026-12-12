@@ -43,8 +43,10 @@ const usePublishConfig = () => {
 
     // 平台配置
     if (key) {
-      const storedCfg = JsonUtil.safeParse<any>(setting[key], {} as any)
-      const cfg = await Adaptors.getCfg(key, storedCfg)
+      // 不直接传 storedCfg：明文 JSON 会绕过平台配置类的构造函数，
+      // 导致新增的平台能力字段（如 remoteImageUploadSupported）在发布时丢失。
+      // 不传第二参时各 useXxxApi 会用 safeMergeConfig 合并存储值与类默认值。
+      const cfg = await Adaptors.getCfg(key)
       const dynCfg = getDynCfgByKey(dynamicConfigArray, key)
 
       return {

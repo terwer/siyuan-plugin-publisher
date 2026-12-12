@@ -12,14 +12,26 @@ import { Attachment, CategoryInfo, MediaObject, Post, TagInfo, UserBlog } from "
 import { AliasTranslator, JsonUtil, ObjectUtil, StrUtil } from "zhi-common"
 import { HalowebPostMeta } from "~/src/adaptors/web/haloweb/HalowebPostMeta.ts"
 import sypIdUtil from "~/src/utils/sypIdUtil"
-import FormDataHostUtil from "~/src/utils/FormDataHostUtil.ts"
 import HaloUtils from "~/src/adaptors/api/halo/haloUtils.ts"
+import {
+  createHaloAttachment,
+  HALO_CONSOLE_ATTACHMENT_UPLOAD_PATH,
+  HALO_POST_ATTACHMENT_UPLOAD_PATH,
+  HaloAttachmentUploader,
+} from "~/src/utils/haloAttachment.ts"
+import { uploadHaloMediaWithCache } from "~/src/utils/haloMediaCache.ts"
 import type { IPublishCfg } from "~/src/types/IPublishCfg.ts"
 
 /**
  * Halo 网页授权适配器
  */
 class HalowebWebAdaptor extends BaseWebApi {
+  private halowebSlugStrategyPromise?: Promise<string | undefined>
+  private readonly attachmentUploader = new HaloAttachmentUploader({
+    uploadToPostAttachments: (formData) => this.halowebFormFetch(HALO_POST_ATTACHMENT_UPLOAD_PATH, formData),
+    uploadToConsoleAttachments: (formData) => this.halowebFormFetch(HALO_CONSOLE_ATTACHMENT_UPLOAD_PATH, formData),
+  })
+
   public async getMetaData(): Promise<any> {
     const res = await this.halowebFetch("/actuator/globalinfo")
     const flag = !StrUtil.isEmptyString(res?.siteTitle)
@@ -34,6 +46,18 @@ class HalowebWebAdaptor extends BaseWebApi {
       home: res.externalUrl,
       icon: "https://g.csdnimg.cn/static/logo/favicon32.ico",
     }
+  }
+
+  /**
+   * 按 Halo 站点「别名生成策略」生成新建文章的默认别名。
+   *
+   * Halo 服务端接口不会根据站点策略补别名，控制台是在前端生成后提交的；
+   * 这里读取 globalinfo 的 postSlugGenerationStrategy，按同样规则生成。
+   * 旧版 Halo 没有该字段或读取失败时回退到插件既有的按标题规则，不阻断发布。
+   */
+  public async getDefaultSlug(title: string): Promise<string> {
+    const strategy = await this.getHalowebSlugStrategy()
+    return HaloUtils.generateSlug(title, strategy)
   }
 
   public async getUsersBlogs(): Promise<UserBlog[]> {
@@ -125,6 +149,7 @@ class HalowebWebAdaptor extends BaseWebApi {
     params.post.metadata.name = sypIdUtil.randomUuid()
     params.post.spec.title = post.title
     params.post.spec.slug = post.wp_slug
+    params.post.spec.cover = post.cover ?? ""
 
     // 标签和分类
     try {
@@ -162,25 +187,27 @@ class HalowebWebAdaptor extends BaseWebApi {
   }
 
   public async editPost(postid: string, post: Post, publish?: boolean): Promise<boolean> {
-    let flag = false
     try {
       const haloPostKey = this.getHaloPostidKey(postid)
       const name = haloPostKey.name
 
       // 加载最新
-      let params = await this.getHaloPost(name)
-
-      if (!params.post) {
+      const params = await this.getHaloPost(name)
+      if (!params?.post) {
         throw new Error("获取文章信息失败，如果文章删除，请强制删除解除关联")
       }
 
-      // 根据已发布类型确定 raw 的数据
-      if (params.content.rawType === "markdown") {
-        params.content.raw = post.markdown
-      } else {
-        params.content.raw = HaloUtils.addIdToH1_H6(post.html)
+      // 通用封面解析结果：题头图/正文首图/自定义链接直接写入 spec.cover
+      if (!StrUtil.isEmptyString(post.cover)) {
+        params.post.spec.cover = post.cover
       }
-      params.content.content = HaloUtils.addIdToH1_H6(post.html)
+
+      // 根据已发布类型确定 raw 的数据
+      params.content = {
+        rawType: params.content.rawType,
+        raw: params.content.rawType === "markdown" ? post.markdown : HaloUtils.addIdToH1_H6(post.html),
+        content: HaloUtils.addIdToH1_H6(post.html),
+      }
 
       if (StrUtil.isEmptyString(post.shortDesc)) {
         params.post.spec.excerpt.autoGenerate = true
@@ -207,21 +234,16 @@ class HalowebWebAdaptor extends BaseWebApi {
       // 发布时间
       params.post.spec.publishTime = post.dateCreated.toISOString()
 
-      // 更新文章信息
-      await this.halowebFetch(`/apis/content.halo.run/v1alpha1/posts/${name}`, params.post, "PUT")
-      await this.halowebFetch(`/apis/api.console.halo.run/v1alpha1/posts/${name}/content`, params.content, "PUT")
+      // 标题、正文与封面一次提交，避免 2.9 上分两步更新产生的竞态
+      await this.halowebFetch(`/apis/api.console.halo.run/v1alpha1/posts/${name}`, params, "PUT")
 
       // 重新发布
-      await this.halowebFetch(
-        `/apis/api.console.halo.run/v1alpha1/posts/${params.post.metadata.name}/publish`,
-        {},
-        "PUT"
-      )
+      await this.halowebFetch(`/apis/api.console.halo.run/v1alpha1/posts/${name}/publish`, {}, "PUT")
+      return true
     } catch (e) {
       this.logger.error("Halo文章更新失败", e)
+      throw e
     }
-
-    return flag
   }
 
   public async getPreviewUrl(postid: string): Promise<string> {
@@ -280,58 +302,48 @@ class HalowebWebAdaptor extends BaseWebApi {
   }
 
   public async newMediaObject(mediaObject: MediaObject, customHandler?: any): Promise<Attachment> {
-    let res: any
+    return await uploadHaloMediaWithCache(mediaObject, {
+      upload: () => this.uploadMediaObject(mediaObject),
+      isAttachmentAlive: (attachmentId) => this.isAttachmentAlive(attachmentId),
+    })
+  }
+
+  /**
+   * 实际上传媒体到 Halo 附件库。
+   *
+   * @param mediaObject - 媒体对象
+   */
+  private async uploadMediaObject(mediaObject: MediaObject): Promise<Attachment> {
     try {
-      const bits = mediaObject.bits
-
-      // get formData and Blob
-      const { FormData, Blob } = FormDataHostUtil.getFormData(this.appInstance)
-
-      // uploadUrl
-      const uploadUrl = `/apis/api.console.halo.run/v1alpha1/attachments/upload`
-
-      // formData
-      const blob = new Blob([bits], { type: mediaObject.type })
-      const formData = new FormData()
-      formData.append("file", blob, mediaObject.name)
-      formData.append("policyName", "default-policy")
-      formData.append("groupName", "")
-      formData.append("file", blob, mediaObject.name)
-
-      // 发送请求
-      res = await this.halowebFormFetch(uploadUrl, formData)
-
-      if (!res.metadata) {
+      const res = await this.attachmentUploader.upload(this.appInstance, mediaObject)
+      if (!res?.metadata) {
         throw new Error("Halo图片上传失败 =>" + mediaObject.name)
       }
+      return createHaloAttachment(this.cfg.home || this.cfg.apiUrl, mediaObject, res)
     } catch (e) {
       this.logger.error("Error uploading image to halo:", e)
       throw new Error("Error uploading image to halo:" + e.toString())
     }
+  }
 
-    const siteImgId = res?.spec?.displayName
-    const siteArticleId = res?.metadata?.name
-    const siteImgUrl = this.cfg.home + (res?.metadata?.annotations["storage.halo.run/uri"] ?? "")
-    return {
-      attachment_id: siteImgId,
-      date_created_gmt: new Date(),
-      parent: 0,
-      link: siteImgUrl,
-      title: mediaObject.name,
-      caption: "",
-      description: "",
-      metadata: {
-        width: 0,
-        height: 0,
-        file: "",
-        filesize: 0,
-        sizes: [],
-      },
-      type: mediaObject.type,
-      thumbnail: "",
-      id: siteArticleId,
-      file: mediaObject.name,
-      url: siteImgUrl,
+  /**
+   * 校验缓存中的附件是否仍存在于 Halo。
+   *
+   * @param attachmentId - 附件 ID
+   */
+  private async isAttachmentAlive(attachmentId: string): Promise<boolean> {
+    if (StrUtil.isEmptyString(attachmentId)) {
+      return false
+    }
+    try {
+      const res = await this.halowebFetch(`/apis/storage.halo.run/v1alpha1/attachments/${attachmentId}`, {}, "GET")
+      // 明确 404 才判定附件已删除；其它异常按存在处理，避免网络抖动导致重复上传
+      if (res?.status === 404) {
+        return false
+      }
+      return true
+    } catch {
+      return true
     }
   }
 
@@ -426,6 +438,21 @@ class HalowebWebAdaptor extends BaseWebApi {
       .filter(Boolean) as string[]
 
     return [...existNames, ...newTags.map((item) => item.metadata.name)]
+  }
+
+  /**
+   * 读取站点别名生成策略，同一适配器实例只请求一次；失败时返回 undefined 回退按标题。
+   */
+  private getHalowebSlugStrategy(): Promise<string | undefined> {
+    if (!this.halowebSlugStrategyPromise) {
+      this.halowebSlugStrategyPromise = this.halowebFetch("/actuator/globalinfo")
+        .then((res) => res?.postSlugGenerationStrategy)
+        .catch((e) => {
+          this.logger.warn("get haloweb globalinfo failed, fallback to title slug", e)
+          return undefined
+        })
+    }
+    return this.halowebSlugStrategyPromise
   }
 
   private async getHaloCategories(): Promise<any[]> {
