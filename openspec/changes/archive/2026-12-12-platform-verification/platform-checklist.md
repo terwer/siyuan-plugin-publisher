@@ -1,6 +1,6 @@
 # 全平台验证 Checklist（SSOT）
 
-> **唯一维护位置**：本文件（`openspec/changes/platform-verification/platform-checklist.md`）  
+> **唯一维护位置**：本文件（`openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md`）  
 > **更新**：2026-09-14  
 > **代码依据**：`src/platforms/pre.ts`、`src/ui/components/settings/bridge/bridgeRegistry.ts`
 
