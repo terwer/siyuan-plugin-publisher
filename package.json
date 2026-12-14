@@ -40,7 +40,7 @@
     "cookie-parse": "^0.4.0",
     "cross-fetch": "3.1.8",
     "dayjs": "^1.11.23",
-    "element-plus": "^2.11.8",
+    "element-plus": "^2.14.9",
     "iframe-resizer": "^5.5.9",
     "js-base64": "^3.9.7",
     "katex": "^0.19.1",
