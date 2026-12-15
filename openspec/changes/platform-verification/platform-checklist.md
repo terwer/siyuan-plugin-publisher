@@ -32,6 +32,12 @@
 
 > 须在快速发布 + 平台配置中验证；`pnpm build` 通过。
 
+### 待宿主验收的新平台
+
+| 平台 | platformKey | Cfg | Pub | Upd | Del | Img | 查看 | 帮助引导 |
+|---|---|---|---|---|---|---|---|---|
+| WriteFreely | `common_WriteFreely` | 待验 | 待验 | 待验 | 待验 | 待验：PicGo / 外链 | 待验：单用户 / 多用户链接 | 待验 |
+
 ### Common（5）
 
 | # | 平台 | platformKey | subPlatformType | Cfg | Pub | Upd | Del | Img | 备注 |

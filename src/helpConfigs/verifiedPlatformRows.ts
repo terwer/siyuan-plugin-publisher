@@ -30,6 +30,7 @@ import { YuqueConfig } from "~/src/adaptors/api/yuque/yuqueConfig.ts"
 import { NotionConfig } from "~/src/adaptors/api/notion/notionConfig.ts"
 import { HaloConfig } from "~/src/adaptors/api/halo/HaloConfig.ts"
 import { TelegraphConfig } from "~/src/adaptors/api/telegraph/telegraphConfig.ts"
+import { WriteFreelyConfig } from "~/src/adaptors/api/writefreely/writeFreelyConfig.ts"
 import { ConfluenceConfig } from "~/src/adaptors/api/confluence/confluenceConfig.ts"
 import { HexoConfig } from "~/src/adaptors/api/hexo/hexoConfig.ts"
 import { HugoConfig } from "~/src/adaptors/api/hugo/hugoConfig.ts"
@@ -65,6 +66,7 @@ import { yuqueHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-
 import { notionHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-notion"
 import { haloHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-halo"
 import { telegraphHelpConfig } from "~/src/helpConfigs/pages/platform-config/telegraph"
+import { writeFreelyHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-writefreely"
 import { confluenceHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-confluence"
 import { hexoHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-github-hexo"
 import { hugoHelpConfig } from "~/src/helpConfigs/pages/platform-config/github-hugo"
@@ -162,6 +164,12 @@ export const VERIFIED_PLATFORM_ROWS: VerifiedPlatformRows[] = [
     config: confluenceHelpConfig,
     ConfigClass: ConfluenceConfig,
     required: [...COMMON_FORM, "blogid", "parentPageId"],
+  },
+  {
+    platformKey: "common_WriteFreely",
+    config: writeFreelyHelpConfig,
+    ConfigClass: WriteFreelyConfig,
+    required: ["home", "password", "pageType", "blogid", "picbedService"],
   },
   {
     platformKey: "github_Hexo",
