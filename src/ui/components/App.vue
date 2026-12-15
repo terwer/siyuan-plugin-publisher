@@ -114,6 +114,7 @@
           <div class="syp-quick-shell__eyebrow">{{ t("quickPublish.currentDocument") }}</div>
           <h1 class="syp-quick-shell__title">{{ quickPublish.state.docTitle }}</h1>
           <p class="syp-quick-shell__desc">{{ t("quickPublish.desc") }}</p>
+          <PrivateBinShare :page-id="quickPublish.state.pageId" :doc-title="quickPublish.state.docTitle" />
 
           <div
             class="syp-publish-status"
@@ -274,6 +275,7 @@ import {
 import PlatformCard from "~/src/ui/components/publish/PlatformCard.vue"
 import SinglePublish from "~/src/ui/components/publish/SinglePublish.vue"
 import BatchPublish from "~/src/ui/components/publish/BatchPublish.vue"
+import PrivateBinShare from "~/src/ui/components/publish/PrivateBinShare.vue"
 import QuickPublishGrid from "~/src/ui/components/publish/QuickPublishGrid.vue"
 import ArticleManage from "~/src/ui/components/ArticleManage.vue"
 import AiChat from "~/src/ui/components/AiChat.vue"
