@@ -6,6 +6,10 @@
 对照下表选一个最接近的类型：静态博客（GitHub / GitLab 系）、博客协议（WordPress / MetaWeblog）、网页授权（Cookie 登录）或平台 API。
 :::
 
+## 加密分享
+
+[PrivateBin](/platforms/privatebin) 在快速发布面板中独立提供加密分享，不属于博客账号或批量发布平台。
+
 ## 通用平台
 
 | 平台 | 接入方式 | 说明 |
