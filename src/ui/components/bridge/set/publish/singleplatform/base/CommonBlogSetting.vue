@@ -52,6 +52,18 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  allowMiddleware: {
+    type: Boolean,
+    default: true,
+  },
+  markdownOnly: {
+    type: Boolean,
+    default: false,
+  },
+  requireKnowledgeSpaceSelection: {
+    type: Boolean,
+    default: false,
+  },
   enableOnValidated: {
     type: Boolean,
     default: false,
@@ -78,6 +90,7 @@ const emitSaved = (result: any) => {
   emit("saved", result)
 }
 const handleHomeChange = (value: string | number): void => {
+  if (props.requireKnowledgeSpaceSelection) formData.kwSpaces = []
   if (emit) {
     emit("onHomeChange", value, formData.cfg)
   }
@@ -236,6 +249,14 @@ const valiConf = async () => {
 const afterValid = async (api: any) => {
   // 验证成功就去初始化知识空间
   const usersBlogs = await api.getUsersBlogs(formData.ksKeyword)
+  if (props.requireKnowledgeSpaceSelection) {
+    const blogs = (usersBlogs ?? []) as UserBlog[]
+    formData.kwSpaces = blogs.map((item) => ({ label: item.blogName, value: item.blogid }))
+    const selected = blogs.find((item) => item.blogid === formData.cfg.blogid)
+    formData.cfg.blogid = selected?.blogid ?? ""
+    formData.cfg.blogName = selected?.blogName ?? ""
+    return
+  }
   if (usersBlogs && usersBlogs.length > 0) {
     // 更新知识空间
     if (formData.kwSpaces.length == 0) {
@@ -502,7 +523,7 @@ onMounted(async () => {
       <field-guide field="pageType" inline>
         <el-radio-group v-model="formData.cfg.pageType" class="ml-4">
           <el-radio :value="PageTypeEnum.Markdown" size="small">Markdown</el-radio>
-          <el-radio :value="PageTypeEnum.Html" size="small">HTML</el-radio>
+          <el-radio v-if="!props.markdownOnly" :value="PageTypeEnum.Html" size="small">HTML</el-radio>
         </el-radio-group>
       </field-guide>
     </el-form-item>
@@ -550,7 +571,7 @@ onMounted(async () => {
     </el-form-item>
     <!-- 跨域代理地址 -->
     <el-form-item
-      v-if="!formData.proxy.useSiyuanProxy && !isInSiyuanOrSiyuanNewWin() && !formData.proxy.useCorsAnywhere"
+      v-if="props.allowMiddleware && !formData.proxy.useSiyuanProxy && !isInSiyuanOrSiyuanNewWin() && !formData.proxy.useCorsAnywhere"
       :label="t('setting.blog.middlewareUrl')"
     >
       <field-guide field="middlewareUrl">
