@@ -15,7 +15,17 @@ import { BilibiliUtils } from "~/src/adaptors/web/bilibili/bilibiliUtils.ts"
 import { IPublishCfg } from "~/src/types/IPublishCfg.ts"
 import { JsonUtil, StrUtil } from "zhi-common"
 import { MockBrowser } from "~/src/utils/MockBrowser.ts"
-import { fileToBuffer } from "~/src/utils/polyfillUtils.ts"
+import { base64ToBuffer, fileToBuffer } from "~/src/utils/polyfillUtils.ts"
+import {
+  ImageMetadata,
+  isValidImageMetadata,
+  normalizeImageMetadataUrl,
+  parseImageMetadataFromBytes,
+} from "~/src/utils/imageMetadata.ts"
+import { isRemoteImageUrl, toDownloadableImageUrl } from "~/src/utils/remoteImageUpload.ts"
+
+const REMOTE_IMAGE_METADATA_TIMEOUT_MS = 8000
+const REMOTE_IMAGE_METADATA_CONCURRENCY = 4
 
 /**
  * Bilibili 平台适配器
@@ -25,6 +35,7 @@ import { fileToBuffer } from "~/src/utils/polyfillUtils.ts"
  */
 class BilibiliWebAdaptor extends BaseWebApi {
   private bilibiliMetaDataCfg = {} as any
+  private readonly imageMetadataCache = new Map<string, ImageMetadata>()
 
   public async getMetaData(): Promise<any> {
     const res = await this.bilibiliFetch("https://member.bilibili.com/x/web/elec/user")
@@ -87,7 +98,7 @@ class BilibiliWebAdaptor extends BaseWebApi {
     const listIdRaw = post.cate_slugs?.[0] ?? this.cfg.blogid ?? ""
     const listId = StrUtil.isEmptyString(String(listIdRaw)) ? 0 : listIdRaw
     // 适配 B 站专门格式
-    const parsedBilibiliContent = BilibiliUtils.parseMd(post.markdown)
+    const parsedBilibiliContent = await this.prepareBilibiliContent(post.markdown)
     const params = JSON.stringify({
       raw_content: JSON.stringify({
         ops: parsedBilibiliContent.ops,
@@ -219,7 +230,7 @@ class BilibiliWebAdaptor extends BaseWebApi {
     const listIdRaw = post.cate_slugs?.[0] ?? this.cfg.blogid ?? ""
     const listId = StrUtil.isEmptyString(String(listIdRaw)) ? 0 : listIdRaw
     // 适配 B 站专门格式
-    const parsedBilibiliContent = BilibiliUtils.parseMd(post.markdown)
+    const parsedBilibiliContent = await this.prepareBilibiliContent(post.markdown)
     const params = JSON.stringify({
       raw_content: JSON.stringify({
         ops: parsedBilibiliContent.ops,
@@ -368,10 +379,21 @@ class BilibiliWebAdaptor extends BaseWebApi {
         throw new Error(`哔哩哔哩图片上传失败，可能原因：${res?.code} ${res?.message}`)
       }
       const url = res.data.url
+      const metadata = this.resolveUploadImageMetadata(res.data, bits)
+      if (metadata) {
+        this.cacheImageMetadata(url, metadata)
+      }
       return {
         id: url,
         object_key: url,
         url: url,
+        ...(metadata
+          ? {
+              width: metadata.width,
+              height: metadata.height,
+              size: metadata.sizeBytes,
+            }
+          : {}),
       }
     }
 
@@ -394,9 +416,153 @@ class BilibiliWebAdaptor extends BaseWebApi {
     return JsonUtil.safeParse<any>(postid, {} as any)
   }
 
+  private cacheImageMetadata(url: string, metadata: ImageMetadata): void {
+    if (!url || !isValidImageMetadata(metadata)) {
+      return
+    }
+    this.imageMetadataCache.set(url, metadata)
+    const normalized = normalizeImageMetadataUrl(url)
+    if (normalized && normalized !== url) {
+      this.imageMetadataCache.set(normalized, metadata)
+    }
+  }
+
+  private hasCachedImageMetadata(url: string): boolean {
+    if (!url) {
+      return false
+    }
+    if (this.imageMetadataCache.has(url)) {
+      return true
+    }
+    const normalized = normalizeImageMetadataUrl(url)
+    return Boolean(normalized && this.imageMetadataCache.has(normalized))
+  }
+
+  private resolveUploadImageMetadata(responseData: any, bits: Uint8Array): ImageMetadata | undefined {
+    const parsed = parseImageMetadataFromBytes(bits)
+    const serverWidth = Number(responseData?.image_width ?? responseData?.width)
+    const serverHeight = Number(responseData?.image_height ?? responseData?.height)
+    const serverSize = Number(responseData?.image_size ?? responseData?.size)
+    const sizeBytes =
+      bits.byteLength > 0 ? bits.byteLength : Number.isFinite(serverSize) && serverSize > 0 ? serverSize : undefined
+
+    if (Number.isFinite(serverWidth) && serverWidth > 0 && Number.isFinite(serverHeight) && serverHeight > 0) {
+      return {
+        width: Math.round(serverWidth),
+        height: Math.round(serverHeight),
+        ...(sizeBytes ? { sizeBytes } : {}),
+      }
+    }
+    return parsed
+  }
+
+  private isBilibiliImageHost(url: string): boolean {
+    try {
+      const host = new URL(url).hostname.toLowerCase()
+      return host.endsWith(".hdslb.com") || host === "hdslb.com" || host.endsWith(".biliimg.com") || host === "biliimg.com"
+    } catch {
+      return false
+    }
+  }
+
+  private async fetchRemoteImageViaWebFetch(url: string): Promise<string> {
+    const headers: Record<string, string> = {
+      "User-Agent": MockBrowser.HEADERS.MACOS_CHROME["User-Agent"],
+    }
+    if (this.isBilibiliImageHost(url)) {
+      headers.Referer = "https://www.bilibili.com/"
+    }
+    const response = await this.webFetch(url, [headers], undefined, "GET", undefined, true, "base64", "base64")
+    const status = Number(response?.status ?? 200)
+    if (status >= 400) {
+      throw new Error(`HTTP ${status}`)
+    }
+    return String(response?.body ?? "")
+  }
+
+  private async readRemoteImageWithTimeout(url: string, timeoutMs: number): Promise<string> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const readTask = async (): Promise<string> => {
+        // B 站自有 CDN 会校验 Referer，优先走统一 webFetch 附带 B 站 Referer 避免浏览器直读 403
+        if (this.isBilibiliImageHost(url)) {
+          return await this.fetchRemoteImageViaWebFetch(url)
+        }
+        try {
+          const base64Info = await this.baseExtendApi.readFileToBase64(url)
+          const imageBase64 = String(base64Info?.imageBase64 ?? "")
+          if (imageBase64) {
+            return imageBase64
+          }
+        } catch (primaryErr) {
+          // 浏览器直读受 CORS/Referer 限制失败时，回退通过统一 webFetch 读取
+          if (typeof this.webFetch === "function") {
+            return await this.fetchRemoteImageViaWebFetch(url)
+          }
+          throw primaryErr
+        }
+        return ""
+      }
+
+      return await Promise.race([
+        readTask(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error(`获取图片尺寸超时（>${timeoutMs}ms）`))
+          }, timeoutMs)
+        }),
+      ])
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+      }
+    }
+  }
+
+  private async resolveRemoteImageMetadata(url: string): Promise<void> {
+    try {
+      const downloadableUrl = toDownloadableImageUrl(url)
+      const imageBase64 = await this.readRemoteImageWithTimeout(downloadableUrl, REMOTE_IMAGE_METADATA_TIMEOUT_MS)
+      if (!imageBase64) {
+        this.logger.warn(`B站图片元数据获取为空，跳过尺寸写入: ${url}`)
+        return
+      }
+      const bytes = base64ToBuffer(imageBase64)
+      const metadata = parseImageMetadataFromBytes(bytes)
+      if (!metadata) {
+        this.logger.warn(`B站图片元数据解析失败，跳过尺寸写入: ${url}`)
+        return
+      }
+      this.cacheImageMetadata(url, metadata)
+    } catch (e: any) {
+      this.logger.warn(`B站远程图片尺寸获取失败，跳过尺寸写入: ${url} => ${e?.message ?? e}`)
+    }
+  }
+
+  private async prepareBilibiliContent(markdown: string) {
+    const imageUrls = BilibiliUtils.extractImageUrls(markdown)
+    const pendingRemoteUrls = imageUrls.filter(
+      (url) => !this.hasCachedImageMetadata(url) && isRemoteImageUrl(url)
+    )
+
+    if (pendingRemoteUrls.length > 0) {
+      const concurrency = Math.min(REMOTE_IMAGE_METADATA_CONCURRENCY, pendingRemoteUrls.length)
+      let cursor = 0
+      const workers = Array.from({ length: concurrency }, async () => {
+        while (cursor < pendingRemoteUrls.length) {
+          const currentUrl = pendingRemoteUrls[cursor++]
+          await this.resolveRemoteImageMetadata(currentUrl)
+        }
+      })
+      await Promise.all(workers)
+    }
+
+    return BilibiliUtils.parseMd(markdown, this.imageMetadataCache)
+  }
+
   private async addDraft(post: Post) {
     // 适配 B 站专门格式
-    const parsedBilibiliContent = BilibiliUtils.parseMd(post.markdown)
+    const parsedBilibiliContent = await this.prepareBilibiliContent(post.markdown)
     const params = {
       type: 3,
       title: post.title,

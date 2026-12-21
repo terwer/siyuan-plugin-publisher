@@ -1,7 +1,7 @@
 # 任务计划：V2 全平台验证（T1 全链路）
 
 ## 目标
-按 openspec/changes/platform-verification/platform-checklist.md（SSOT）自上而下完成 T1 全部 35 个平台的 V2 验证（每站六格 Cfg/Pub/Upd/Del/Img/查看 + SOP §3 help/tour/doc），通过/失败实时回写 checklist；全部完成后再归档 OpenSpec change。
+按 openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md（SSOT）自上而下完成 T1 全部 35 个平台的 V2 验证（每站六格 Cfg/Pub/Upd/Del/Img/查看 + SOP §3 help/tour/doc），通过/失败实时回写 checklist；全部完成后再归档 OpenSpec change。
 
 ## 当前阶段
 阶段 3（逐个平台宿主手验）**暂停中** —— 插入独立任务 `add-field-guide-tips`（字段级指引接线 + 已验证平台回填），见 `.planning/2026-09-07-add-field-guide-tips/`；该任务完成后回到本计划继续 #12。

@@ -34,7 +34,7 @@
 | Hugo blob `/images/…` 404 | 平台固有限制（构建产物可显示），经用户确认 |
 
 ## 资源
-- checklist SSOT：`openspec/changes/platform-verification/platform-checklist.md`
+- checklist SSOT：`openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md`
 - 发布传输架构：AGENTS.md「发布传输架构（V2，简要）」
 
 ## 视觉/浏览器发现

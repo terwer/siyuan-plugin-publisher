@@ -1,7 +1,7 @@
 # 平台全覆盖验证 SOP
 
 > 本文是平台验证的**标准操作流程**。每新指定一个待验证平台，都按本文从上到下全覆盖执行，结果回写
-> `openspec/changes/platform-verification/platform-checklist.md`（SSOT）。
+> `openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md`（SSOT）。
 
 ## 适用范围
 

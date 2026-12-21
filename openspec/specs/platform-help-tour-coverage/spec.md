@@ -5,7 +5,7 @@ TBD - created by archiving change complete-platform-help-tour-coverage. Update P
 ## Requirements
 ### Requirement: Verified platforms SHALL accumulate complete help coverage
 
-For every platform that is marked as verified in `platform-verification/platform-checklist.md`, the system SHALL provide platform-specific help coverage that captures the verified configuration path and common pitfalls.
+For every platform that is marked as verified in `openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md`, the system SHALL provide platform-specific help coverage that captures the verified configuration path and common pitfalls.
 
 #### Scenario: Platform has completed platform verification
 
@@ -59,7 +59,7 @@ The platform verification checklist SHALL remain the SSOT for Cfg/Pub/Upd/Del/Im
 #### Scenario: Help coverage is updated
 
 - **WHEN** a platform help config is completed or improved
-- **THEN** `platform-verification/platform-checklist.md` SHALL NOT be used as the primary help coverage tracker
+- **THEN** `openspec/changes/archive/2026-12-12-platform-verification/platform-checklist.md` SHALL NOT be used as the primary help coverage tracker
 - **AND** help coverage progress SHALL be recorded in this change's `tasks.md` or supporting coverage notes
 
 #### Scenario: Verification checklist is updated

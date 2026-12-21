@@ -9,6 +9,11 @@
 
 import { PublisherLuteInstance } from "~/src/publisherLuteInstance.ts"
 import { JsonUtil } from "zhi-common"
+import {
+  ImageMetadata,
+  isValidImageMetadata,
+  normalizeImageMetadataUrl,
+} from "~/src/utils/imageMetadata.ts"
 
 interface Node {
   Type: string
@@ -58,9 +63,38 @@ interface ContentNode {
 class BilibiliMdUtil {
 
   /**
+   * 从 Markdown 中提取所有图片节点的 URL（去重，保持出现顺序）
+   */
+  public static extractImageUrlsFromMd(md: string): string[] {
+    if (!md) {
+      return []
+    }
+    const { lute } = PublisherLuteInstance.getInstance()
+    const luteJson = JsonUtil.safeParse<Node>(lute.RenderJSON(md), {} as Node)
+    const urls: string[] = []
+    const seen = new Set<string>()
+    const collect = (node?: Node) => {
+      if (!node) {
+        return
+      }
+      if (node.Type === "NodeImage") {
+        const imageUrl = (node.Children?.find((child) => child.Type === "NodeLinkDest")?.Data || "").trim()
+        if (imageUrl && !seen.has(imageUrl)) {
+          seen.add(imageUrl)
+          urls.push(imageUrl)
+        }
+        return
+      }
+      node.Children?.forEach((child) => collect(child))
+    }
+    collect(luteJson)
+    return urls
+  }
+
+  /**
    * 从 Markdown 转换为 Bilibili 节点格式
    */
-  public static md2bilbiliNodes(md: string) {
+  public static md2bilbiliNodes(md: string, imageMetadataMap?: Map<string, ImageMetadata>) {
     const { lute } = PublisherLuteInstance.getInstance()
     const luteJson = JsonUtil.safeParse<Node>(lute.RenderJSON(md), {} as Node)
 
@@ -69,7 +103,7 @@ class BilibiliMdUtil {
     const paragraphs: Paragraph[] = []
 
     // 递归处理节点并更新 ops 和 content
-    this.processNode(luteJson, ops, paragraphs)
+    this.processNode(luteJson, ops, paragraphs, imageMetadataMap)
 
     // 返回包含 ops 和 content 的结果
     return { ops, content: { paragraphs } }
@@ -82,20 +116,25 @@ class BilibiliMdUtil {
   /**
    * 递归处理节点，更新 ops 和 content
    */
-  private static processNode(node: Node, ops: Op[], paragraphs: Paragraph[]): void {
+  private static processNode(
+    node: Node,
+    ops: Op[],
+    paragraphs: Paragraph[],
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): void {
     const { Type, Children = [] } = node
 
     switch (Type) {
       // 混合节点
       case "NodeDocument":
-        this.processDocumentNode(node, ops, paragraphs)
+        this.processDocumentNode(node, ops, paragraphs, imageMetadataMap)
         break
       case "NodeParagraph":
-        this.processParagraphNode(node, ops, paragraphs)
+        this.processParagraphNode(node, ops, paragraphs, imageMetadataMap)
         break
       // 列表节点
       case "NodeList":
-        this.processListNode(node, ops, paragraphs)
+        this.processListNode(node, ops, paragraphs, imageMetadataMap)
         break
       case "NodeListItem":
         this.processListItemNode(node, ops, paragraphs)
@@ -111,21 +150,26 @@ class BilibiliMdUtil {
         this.processStrongNode(node, ops, paragraphs) // 处理加粗
         break
       case "NodeImage":
-        this.processImageNode(node, ops, paragraphs) // 处理图片
+        this.processImageNode(node, ops, paragraphs, imageMetadataMap) // 处理图片
         break
       case "NodeCodeBlock":
         this.processCodeBlockNode(node, ops, paragraphs)
         break
       default:
-        Children.forEach((child) => this.processNode(child, ops, paragraphs))
+        Children.forEach((child) => this.processNode(child, ops, paragraphs, imageMetadataMap))
     }
   }
 
   /**
    * 处理文档节点
    */
-  private static processDocumentNode(node: Node, ops: Op[], paragraphs: Paragraph[]): void {
-    node.Children?.forEach((child) => this.processNode(child, ops, paragraphs))
+  private static processDocumentNode(
+    node: Node,
+    ops: Op[],
+    paragraphs: Paragraph[],
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): void {
+    node.Children?.forEach((child) => this.processNode(child, ops, paragraphs, imageMetadataMap))
   }
 
   /**
@@ -162,8 +206,13 @@ class BilibiliMdUtil {
   /**
    * 处理列表节点
    */
-  private static processListNode(node: Node, ops: Op[], paragraphs: Paragraph[]): void {
-    node.Children?.forEach((child) => this.processNode(child, ops, paragraphs)) // 递归处理列表项
+  private static processListNode(
+    node: Node,
+    ops: Op[],
+    paragraphs: Paragraph[],
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): void {
+    node.Children?.forEach((child) => this.processNode(child, ops, paragraphs, imageMetadataMap)) // 递归处理列表项
   }
 
   /**
@@ -205,12 +254,17 @@ class BilibiliMdUtil {
   /**
    * 处理段落节点
    */
-  private static processParagraphNode(node: Node, ops: Op[], paragraphs: Paragraph[]): void {
+  private static processParagraphNode(
+    node: Node,
+    ops: Op[],
+    paragraphs: Paragraph[],
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): void {
     const paragraphChildNodes: Paragraph[] = []
 
     // 递归处理段落中的所有子节点
     node.Children?.forEach((child) => {
-      this.processNode(child, ops, paragraphChildNodes)
+      this.processNode(child, ops, paragraphChildNodes, imageMetadataMap)
     })
 
     // 判断段落是否包含图片：B 站正文用 para_type 区分段落类型（1=文本，2=图片），
@@ -306,24 +360,67 @@ class BilibiliMdUtil {
   }
 
   /**
+   * 从缓存映射中查找图片真实元数据（兼容原始 URL 与协议归一化 URL）
+   */
+  private static lookupImageMetadata(
+    imageUrl: string,
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): ImageMetadata | undefined {
+    if (!imageMetadataMap || !imageUrl) {
+      return undefined
+    }
+    const direct = imageMetadataMap.get(imageUrl)
+    if (isValidImageMetadata(direct)) {
+      return direct
+    }
+    const normalized = normalizeImageMetadataUrl(imageUrl)
+    if (normalized && normalized !== imageUrl) {
+      const byNormalized = imageMetadataMap.get(normalized)
+      if (isValidImageMetadata(byNormalized)) {
+        return byNormalized
+      }
+    }
+    return undefined
+  }
+
+  /**
    * 处理图片节点
    */
-  private static processImageNode(node: Node, ops: Op[], paragraphs: Paragraph[]): void {
+  private static processImageNode(
+    node: Node,
+    ops: Op[],
+    paragraphs: Paragraph[],
+    imageMetadataMap?: Map<string, ImageMetadata>
+  ): void {
     const imageUrl = node.Children?.find((child) => child.Type === "NodeLinkDest")?.Data || ""
     const altText = node.Children?.find((child) => child.Type === "NodeLinkText")?.Data || "image"
+    const metadata = this.lookupImageMetadata(imageUrl, imageMetadataMap)
+
+    const nativeImage: Record<string, any> = {
+      alt: altText,
+      url: imageUrl,
+      status: "loaded",
+    }
+    const picItem: Record<string, any> = {
+      url: imageUrl,
+    }
+    if (metadata) {
+      nativeImage.width = metadata.width
+      nativeImage.height = metadata.height
+      picItem.width = metadata.width
+      picItem.height = metadata.height
+      if (metadata.sizeBytes && metadata.sizeBytes > 0) {
+        // native-image.size 单位为字节，pic.pics[].size 单位为 KB
+        nativeImage.size = metadata.sizeBytes
+        picItem.size = metadata.sizeBytes / 1024
+      }
+    }
 
     // 添加图片到 ops
     ops.push({
       insert: "\n",
       attributes: {
-        "native-image": {
-          alt: altText,
-          url: imageUrl,
-          width: 500,
-          height: 500,
-          size: 55183,
-          status: "loaded",
-        },
+        "native-image": nativeImage,
       },
     })
 
@@ -332,14 +429,7 @@ class BilibiliMdUtil {
       para_type: 2,
       pic: {
         style: 1,
-        pics: [
-          {
-            url: imageUrl,
-            width: 500,
-            height: 500,
-            size: 53.8896484375,
-          },
-        ],
+        pics: [picItem],
       },
     }
     paragraphs.push(paragraph)

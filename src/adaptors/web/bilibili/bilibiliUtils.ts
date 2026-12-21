@@ -8,6 +8,7 @@
  */
 
 import { BilibiliMdUtil } from "~/src/adaptors/web/bilibili/bilibiliMdUtil.ts"
+import { ImageMetadata } from "~/src/utils/imageMetadata.ts"
 
 /**
  * B站辅助工具类
@@ -27,12 +28,20 @@ class BilibiliUtils {
   }
 
   /**
+   * 从 Markdown 中提取所有图片节点的 URL（去重）
+   */
+  public static extractImageUrls(md: string): string[] {
+    return BilibiliMdUtil.extractImageUrlsFromMd(md)
+  }
+
+  /**
    * 解析 markdown 为 bilbili 节点
    *
-   * @param md
+   * @param md - Markdown 正文
+   * @param imageMetadataMap - 可选的图片真实尺寸与大小映射
    */
-  public static parseMd(md: string) {
-    return BilibiliMdUtil.md2bilbiliNodes(md)
+  public static parseMd(md: string, imageMetadataMap?: Map<string, ImageMetadata>) {
+    return BilibiliMdUtil.md2bilbiliNodes(md, imageMetadataMap)
   }
 }
 
