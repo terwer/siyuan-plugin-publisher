@@ -23,6 +23,7 @@ import { ConfluenceConfig } from "~/src/adaptors/api/confluence/confluenceConfig
 import { NotionConfig } from "~/src/adaptors/api/notion/notionConfig.ts"
 import { TelegraphConfig } from "~/src/adaptors/api/telegraph/telegraphConfig.ts"
 import { YuqueConfig } from "~/src/adaptors/api/yuque/yuqueConfig.ts"
+import { WriteFreelyConfig } from "~/src/adaptors/api/writefreely/writeFreelyConfig.ts"
 
 // CommonGithubConfig 分支（GitHub / GitLab 两族共用）
 import { HexoConfig } from "~/src/adaptors/api/hexo/hexoConfig.ts"
@@ -96,10 +97,12 @@ const bundledByDefault: Array<[string, any]> = [
 ]
 
 const noneByDefault: Array<[string, any]> = [
-  // 这三个平台没有平台图床能力（bundledPicbedSupported = false），保持 None 才对
+  // 以下平台没有平台图床能力（bundledPicbedSupported = false），保持 None 才对
   ["Notion", NotionConfig],
   ["Telegraph", TelegraphConfig],
   ["Yuque", YuqueConfig],
+  // WriteFreely：无平台图床（bundledPicbedSupported = false），默认不使用；可选 PicGo
+  ["WriteFreely", WriteFreelyConfig],
 ]
 
 describe("picbed default matches platform capability", () => {
@@ -111,6 +114,13 @@ describe("picbed default matches platform capability", () => {
   it.each(noneByDefault)("%s 无平台图床能力，默认不使用图床", (_name, ConfigClass) => {
     const cfg: any = safeMergeConfig("{}", ConfigClass, ARGS)
     expect(cfg.picbedService).toBe(PicbedServiceTypeEnum.None)
+  })
+
+  it("WriteFreely 空配置合并后默认不使用图床，仅开放 PicGo、不开放平台图床", () => {
+    const cfg: any = safeMergeConfig("{}", WriteFreelyConfig, ARGS)
+    expect(cfg.picbedService).toBe(PicbedServiceTypeEnum.None)
+    expect(cfg.picgoPicbedSupported).toBe(true)
+    expect(cfg.bundledPicbedSupported).toBe(false)
   })
 
   it("不会覆盖用户显式选择的「不使用」", () => {

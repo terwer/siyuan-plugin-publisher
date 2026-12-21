@@ -210,6 +210,7 @@ export enum SubPlatformType {
   Common_Halo = "Halo",
   Common_Telegraph = "Telegraph",
   Common_Confluence = "Confluence",
+  Common_WriteFreely = "WriteFreely",
 
   // Github 子平台
   Github_Hexo = "Hexo",
@@ -302,6 +303,7 @@ export function getSubtypeList(ptype: PlatformType): SubPlatformType[] {
       subtypeList.push(SubPlatformType.Common_Halo)
       subtypeList.push(SubPlatformType.Common_Telegraph)
       subtypeList.push(SubPlatformType.Common_Confluence)
+      subtypeList.push(SubPlatformType.Common_WriteFreely)
       break
     case PlatformType.Github:
       subtypeList.push(SubPlatformType.Github_Hexo)

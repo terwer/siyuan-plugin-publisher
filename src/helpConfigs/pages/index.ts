@@ -36,6 +36,7 @@ import { juejinHelpConfig } from "./platform-config/custom-juejin"
 import { wechatHelpConfig } from "./platform-config/custom-wechat"
 import { bilibiliHelpConfig } from "./platform-config/custom-bilibili"
 import { telegraphHelpConfig } from "./platform-config/telegraph"
+import { writeFreelyHelpConfig } from "./platform-config/common-writefreely"
 import { confluenceHelpConfig } from "./platform-config/common-confluence"
 import { hexoHelpConfig } from "./platform-config/common-github-hexo"
 import { hugoHelpConfig } from "./platform-config/github-hugo"
@@ -91,6 +92,7 @@ export function registerAllHelpConfigs(): void {
   helpRegistry.register(bilibiliHelpConfig)
   helpRegistry.register(telegraphHelpConfig)
   helpRegistry.register(confluenceHelpConfig)
+  helpRegistry.register(writeFreelyHelpConfig)
   helpRegistry.register(hexoHelpConfig)
   helpRegistry.register(hugoHelpConfig)
   helpRegistry.register(jekyllHelpConfig)
