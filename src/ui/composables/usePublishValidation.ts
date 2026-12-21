@@ -12,7 +12,7 @@ import { JsonUtil } from "zhi-common"
 import Adaptors from "~/src/adaptors"
 import { usePublishConfig } from "~/src/composables/usePublishConfig.ts"
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
-import { DynamicConfig, setDynamicJsonCfg } from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, isShareOnlyPlatform, setDynamicJsonCfg } from "~/src/platforms/dynamicConfig.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
@@ -32,6 +32,16 @@ export const usePublishValidation = () => {
   const validatePlatformPublish = async (platformKey: string): Promise<PublishValidationGateResult> => {
     const publishCfg = await getPublishCfg(platformKey)
     const dynCfg = publishCfg.dynCfg
+
+    // 分享专用平台（PrivateBin）不参与发布校验与发布链路；防误调用不落到 Adaptors.getAdaptor
+    if (isShareOnlyPlatform(dynCfg?.subPlatformType)) {
+      return {
+        canPublish: false,
+        isAuth: dynCfg?.isAuth === true,
+        dynCfg,
+        reason: t("publishValidation.shareOnly"),
+      }
+    }
 
     if (!publishCfg.cfg || !dynCfg?.platformKey) {
       return {

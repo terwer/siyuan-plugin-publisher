@@ -11,7 +11,12 @@ import { ObjectUtil, StrUtil } from "zhi-common"
 import { usePublishConfig } from "~/src/composables/usePublishConfig.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { useSiyuanApi } from "~/src/composables/useSiyuanApi.ts"
-import { DynamicConfig, getDynPostidKey, getDynYamlKey } from "~/src/platforms/dynamicConfig.ts"
+import {
+  DynamicConfig,
+  getDynPostidKey,
+  getDynYamlKey,
+  isShareOnlyPlatform,
+} from "~/src/platforms/dynamicConfig.ts"
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { SypConfig } from "~/syp.config.ts"
 
@@ -85,7 +90,7 @@ export function collectPublishedRecords(
 
   const postMeta = ObjectUtil.getProperty(setting, docId, {}) as Record<string, any>
   for (const item of dynamicConfigArray ?? []) {
-    if (!item || item.isSys || StrUtil.isEmptyString(item.platformKey)) {
+    if (!item || item.isSys || StrUtil.isEmptyString(item.platformKey) || isShareOnlyPlatform(item.subPlatformType)) {
       continue
     }
     const storedCfg = ObjectUtil.getProperty(setting, item.platformKey, {})

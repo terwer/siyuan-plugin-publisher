@@ -210,6 +210,7 @@ export enum SubPlatformType {
   Common_Halo = "Halo",
   Common_Telegraph = "Telegraph",
   Common_Confluence = "Confluence",
+  Common_PrivateBin = "Privatebin",
 
   // Github 子平台
   Github_Hexo = "Hexo",
@@ -302,6 +303,7 @@ export function getSubtypeList(ptype: PlatformType): SubPlatformType[] {
       subtypeList.push(SubPlatformType.Common_Halo)
       subtypeList.push(SubPlatformType.Common_Telegraph)
       subtypeList.push(SubPlatformType.Common_Confluence)
+      subtypeList.push(SubPlatformType.Common_PrivateBin)
       break
     case PlatformType.Github:
       subtypeList.push(SubPlatformType.Github_Hexo)
@@ -623,6 +625,26 @@ export function normalizePlatformKey(key: string): string {
   // 以免把无实例 id 的纯 <type>-<subtype> 形态误判为 id 而过度剥离。
   const stripped = normalized.replace(/_[a-z0-9]{4,}$/, "")
   return stripped.includes("_") ? stripped : normalized
+}
+
+/**
+ * 分享专用平台（PrivateBin）：只在「加密分享」流程使用，
+ * 不进入快速发布平台卡片、详细/批量发布、文章管理与发布记录等发布链路。
+ */
+export function isShareOnlyPlatform(subType?: SubPlatformType | string): boolean {
+  return subType === SubPlatformType.Common_PrivateBin
+}
+
+/** 按平台 key 判断是否分享专用平台（按 type_subtype[-id] 标准解析 subtype） */
+export function isShareOnlyPlatformKey(key: string): boolean {
+  if (!key) {
+    return false
+  }
+  try {
+    return isShareOnlyPlatform(getSubPlatformTypeByKey(key))
+  } catch {
+    return false
+  }
 }
 
 /**

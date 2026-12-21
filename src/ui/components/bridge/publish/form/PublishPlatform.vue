@@ -10,7 +10,12 @@
 <script setup lang="ts">
 import { onMounted, reactive } from "vue"
 import { JsonUtil, StrUtil } from "zhi-common"
-import { DynamicConfig, DynamicJsonCfg, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
+import {
+  DynamicConfig,
+  DynamicJsonCfg,
+  getDynPostidKey,
+  isShareOnlyPlatform,
+} from "~/src/platforms/dynamicConfig.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { svgIcons } from "~/src/utils/svgIcons.ts"
@@ -64,7 +69,8 @@ onMounted(async () => {
   const dynJsonCfg = JsonUtil.safeParse<DynamicJsonCfg>(setting[DYNAMIC_CONFIG_KEY], {} as DynamicJsonCfg)
   // 过滤出已启用并且配置可用的平台
   const enabledConfigs = dynJsonCfg.totalCfg?.filter(
-    (config: DynamicConfig) => config.isEnabled === true && config.isAuth === true
+    (config: DynamicConfig) =>
+      config.isEnabled === true && config.isAuth === true && !isShareOnlyPlatform(config.subPlatformType)
   )
   // 默认展示通用平台
   formData.dynamicConfigArray = enabledConfigs || []

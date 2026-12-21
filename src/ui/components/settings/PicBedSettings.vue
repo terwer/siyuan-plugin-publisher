@@ -304,7 +304,7 @@ import {
 } from "~/src/composables/usePublisherPicgoManager.ts"
 import { usePicgoBridge } from "~/src/composables/usePicgoBridge.ts"
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
-import { DynamicConfig, DynamicJsonCfg, PlatformType } from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, DynamicJsonCfg, PlatformType, isShareOnlyPlatform} from "~/src/platforms/dynamicConfig.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { usePreferenceSettingStore } from "~/src/stores/usePreferenceSettingStore.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
@@ -448,7 +448,9 @@ async function loadRows() {
   try {
     const setting = await getSetting()
     const dynJsonCfg = JsonUtil.safeParse<DynamicJsonCfg>(setting[DYNAMIC_CONFIG_KEY], {} as DynamicJsonCfg)
-    const dynamicConfigArray = (dynJsonCfg?.totalCfg || []).filter((item) => item.platformType !== PlatformType.System)
+    const dynamicConfigArray = (dynJsonCfg?.totalCfg || []).filter(
+      (item) => item.platformType !== PlatformType.System && !isShareOnlyPlatform(item.subPlatformType)
+    )
     const settledRows = await Promise.allSettled(dynamicConfigArray.map((item) => buildRow(item)))
     const failedRows: Array<{ item: DynamicConfig; reason: unknown }> = []
 

@@ -183,10 +183,13 @@ export const useSettings = () => {
     }
   }
 
-  const openPlatformSelect = () => {
+  const openPlatformSelect = (returnTarget?: "quick_publish") => {
     state.accountHistoryStack.push(state.accountView)
     state.accountView = "select"
     state.errorMessage = ""
+    if (returnTarget === "quick_publish") {
+      state.configReturnTarget = "quick_publish"
+    }
   }
 
   const openAccountConfig = async (platformKey: string, platformName: string, returnTarget?: "quick_publish" | "account_list") => {

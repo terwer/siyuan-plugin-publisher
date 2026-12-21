@@ -60,6 +60,7 @@ import { JianshuConfig } from "~/src/adaptors/web/jianshu/jianshuConfig.ts"
 import { JuejinConfig } from "~/src/adaptors/web/juejin/juejinConfig.ts"
 import { WechatConfig } from "~/src/adaptors/web/wechat/wechatConfig.ts"
 import { BilibiliConfig } from "~/src/adaptors/web/bilibili/bilibiliConfig.ts"
+import { PrivateBinConfig } from "~/src/adaptors/privatebin/privateBinConfig.ts"
 import { HalowebConfig } from "~/src/adaptors/web/haloweb/HalowebConfig.ts"
 import { yuqueHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-yuque"
 import { notionHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-notion"
@@ -95,6 +96,7 @@ import { jianshuHelpConfig } from "~/src/helpConfigs/pages/platform-config/custo
 import { juejinHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom-juejin"
 import { wechatHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom-wechat"
 import { bilibiliHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom-bilibili"
+import { privateBinHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-privatebin"
 import { halowebHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom-haloweb"
 
 export type VerifiedPlatformRows = {
@@ -378,6 +380,13 @@ export const VERIFIED_PLATFORM_ROWS: VerifiedPlatformRows[] = [
     // useBilibiliWeb.ts 打开文集行（构造函数的 false 会被运行时置回 true）
     hookFlags: { knowledgeSpaceEnabled: true },
   },
+  {
+    platformKey: "common_Privatebin",
+    config: privateBinHelpConfig,
+    ConfigClass: PrivateBinConfig,
+    // PrivateBinSetting.vue 真实渲染的三行：实例地址、默认格式、启用开关
+    required: ["endpoint", "defaultFormat", "enabled"],
+  },
 ]
 
 /** 该平台配置页在宿主里真实存在的锚点集合（与 required 同源：行渲染条件 + 平台 hook 开关） */
@@ -394,6 +403,11 @@ export function renderableTourAnchors(entry: VerifiedPlatformRows): Set<string> 
   if (merged.knowledgeSpaceEnabled) anchors.add("knowledgeSpace")
   if (merged.cateSearchEnabled) anchors.add("knowledgeSpaceSearch")
   if (merged.isCorsProxy) anchors.add("corsProxy")
+  if (entry.platformKey === "common_Privatebin") {
+    anchors.add("endpoint")
+    anchors.add("defaultFormat")
+    anchors.add("enabled")
+  }
   if (entry.platformKey.startsWith("fs_")) {
     anchors.add("storePath")
     anchors.add("imageStorePath")

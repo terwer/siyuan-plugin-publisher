@@ -10,7 +10,12 @@
 <script setup lang="ts">
 import { markRaw, onBeforeMount, reactive, ref } from "vue"
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
-import { DynamicConfig, DynamicJsonCfg, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
+import {
+  DynamicConfig,
+  DynamicJsonCfg,
+  getDynPostidKey,
+  isShareOnlyPlatform,
+} from "~/src/platforms/dynamicConfig.ts"
 import { JsonUtil, ObjectUtil, StrUtil } from "zhi-common"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { removeTitleNumber } from "~/src/utils/titleNumber.ts"
@@ -116,7 +121,9 @@ const initPage = async () => {
   const setting = await getSetting()
   const dynJsonCfg = JsonUtil.safeParse<DynamicJsonCfg>(setting[DYNAMIC_CONFIG_KEY], {} as DynamicJsonCfg)
   const dynamicConfigArray = dynJsonCfg?.totalCfg || []
-  formData.enabledConfigArray = dynamicConfigArray.filter((item) => item.isEnabled && item.isAuth)
+  formData.enabledConfigArray = dynamicConfigArray.filter(
+    (item) => item.isEnabled && item.isAuth && !isShareOnlyPlatform(item.subPlatformType)
+  )
   formData.postMeta = ObjectUtil.getProperty(setting, props.id, {})
   formData.postInfo = await kernelApi.getBlockByID(props.id)
   const pref = getReadOnlyPublishPreferenceSetting()

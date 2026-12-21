@@ -8,7 +8,7 @@
 
 ## 加密分享
 
-[PrivateBin](/platforms/privatebin) 在快速发布面板中独立提供加密分享，不属于博客账号或批量发布平台。
+[PrivateBin](/platforms/privatebin) 通过「账号设置 → 添加账号」添加 PrivateBin 实例，作为分享专用账号使用；它不出现在快速发布平台卡片、批量分发、文章管理与发布记录中，仅在快速发布页的「加密分享」分组中使用。
 
 ## 通用平台
 

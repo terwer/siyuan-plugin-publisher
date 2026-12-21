@@ -36,6 +36,8 @@ import { juejinHelpConfig } from "./platform-config/custom-juejin"
 import { wechatHelpConfig } from "./platform-config/custom-wechat"
 import { bilibiliHelpConfig } from "./platform-config/custom-bilibili"
 import { telegraphHelpConfig } from "./platform-config/telegraph"
+import { privateBinHelpConfig } from "./platform-config/common-privatebin"
+import { privateBinShareHelpConfig } from "./privatebin-share"
 import { confluenceHelpConfig } from "./platform-config/common-confluence"
 import { hexoHelpConfig } from "./platform-config/common-github-hexo"
 import { hugoHelpConfig } from "./platform-config/github-hugo"
@@ -72,6 +74,7 @@ export function registerAllHelpConfigs(): void {
   helpRegistry.register(preferenceAiHelpConfig)
   helpRegistry.register(aiChatHelpConfig)
   helpRegistry.register(aboutHelpConfig)
+  helpRegistry.register(privateBinShareHelpConfig)
 
   // 平台配置
   helpRegistry.register(platformConfigDefaultHelpConfig)
@@ -90,6 +93,7 @@ export function registerAllHelpConfigs(): void {
   helpRegistry.register(wechatHelpConfig)
   helpRegistry.register(bilibiliHelpConfig)
   helpRegistry.register(telegraphHelpConfig)
+  helpRegistry.register(privateBinHelpConfig)
   helpRegistry.register(confluenceHelpConfig)
   helpRegistry.register(hexoHelpConfig)
   helpRegistry.register(hugoHelpConfig)

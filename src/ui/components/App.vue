@@ -114,7 +114,6 @@
           <div class="syp-quick-shell__eyebrow">{{ t("quickPublish.currentDocument") }}</div>
           <h1 class="syp-quick-shell__title">{{ quickPublish.state.docTitle }}</h1>
           <p class="syp-quick-shell__desc">{{ t("quickPublish.desc") }}</p>
-          <PrivateBinShare :page-id="quickPublish.state.pageId" :doc-title="quickPublish.state.docTitle" />
 
           <div
             class="syp-publish-status"
@@ -192,6 +191,44 @@
             />
             </div>
           </template>
+
+          <section
+            class="syp-share-section"
+            role="region"
+            :aria-label="t('privateBin.sectionTitle')"
+            data-testid="privatebin-share-section"
+          >
+            <div class="syp-share-section__head">
+              <h2 class="syp-share-section__title">{{ t("privateBin.sectionTitle") }}</h2>
+              <p class="syp-share-section__desc">{{ t("privateBin.sectionDesc") }}</p>
+            </div>
+            <div v-if="privateBinAccounts.state.items.length > 0" class="syp-share-grid">
+              <PrivateBinShareCard
+                v-for="account in privateBinAccounts.state.items"
+                :key="account.platformKey"
+                :platform-name="account.platformName"
+                :platform-icon="account.platformIcon"
+                :endpoint="account.endpoint"
+                :verified="account.isAuth"
+                @share="openPrivateBinSharePanel(account)"
+                @configure="configurePrivateBinAccount(account)"
+              />
+            </div>
+            <div v-else class="syp-empty-state syp-share-section__empty" data-testid="privatebin-share-empty">
+              <div class="syp-empty-state__title">{{ t("privateBin.empty.title") }}</div>
+              <div class="syp-empty-state__desc">{{ t("privateBin.empty.desc") }}</div>
+              <div>
+                <button
+                  type="button"
+                  class="syp-btn syp-btn-primary"
+                  data-testid="privatebin-add-account"
+                  @click="openPrivateBinAccountSetup"
+                >
+                  {{ t("privateBin.action.addAccount") }}
+                </button>
+              </div>
+            </div>
+          </section>
         </section>
 
         <AccountList
@@ -244,6 +281,23 @@
         <PreferenceSettings v-else />
       </UnifiedWorkspaceShell>
 
+      <template v-if="currentPrivateBinAccount">
+        <div class="syp-privatebin-panel-mask" @click="closePrivateBinSharePanel"></div>
+        <aside
+          class="syp-manage-panel syp-privatebin-panel"
+          role="dialog"
+          :aria-label="t('privateBin.panel.ariaLabel')"
+        >
+          <PrivateBinSharePanel
+            ref="privateBinPanelRef"
+            :account="currentPrivateBinAccount"
+            :page-id="quickPublish.state.pageId"
+            :doc-title="quickPublish.state.docTitle"
+            @close="closePrivateBinSharePanel"
+          />
+        </aside>
+      </template>
+
       <SypErrorDetailsPanel
         :visible="errorDetailsState.visible"
         :title="errorDetailsState.title"
@@ -260,7 +314,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, provide, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue"
 import "~/src/ui/assets/base.styl"
 import SypErrorDetailsPanel from "~/src/ui/components/common/SypErrorDetailsPanel.vue"
 import SypTooltip from "~/src/ui/components/common/SypTooltip.vue"
@@ -275,7 +329,8 @@ import {
 import PlatformCard from "~/src/ui/components/publish/PlatformCard.vue"
 import SinglePublish from "~/src/ui/components/publish/SinglePublish.vue"
 import BatchPublish from "~/src/ui/components/publish/BatchPublish.vue"
-import PrivateBinShare from "~/src/ui/components/publish/PrivateBinShare.vue"
+import PrivateBinShareCard from "~/src/ui/components/publish/PrivateBinShareCard.vue"
+import PrivateBinSharePanel from "~/src/ui/components/publish/PrivateBinSharePanel.vue"
 import QuickPublishGrid from "~/src/ui/components/publish/QuickPublishGrid.vue"
 import ArticleManage from "~/src/ui/components/ArticleManage.vue"
 import AiChat from "~/src/ui/components/AiChat.vue"
@@ -293,6 +348,11 @@ import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
 import { usePublishValidation } from "~/src/ui/composables/usePublishValidation.ts"
 import { useQuickPublish } from "~/src/ui/composables/useQuickPublish.ts"
 import { useSettings, type SettingsSection } from "~/src/ui/composables/useSettings.ts"
+import {
+  usePrivateBinAccounts,
+  type PrivateBinAccountView,
+} from "~/src/ui/composables/usePrivateBinAccounts.ts"
+import { isShareOnlyPlatformKey } from "~/src/platforms/dynamicConfig.ts"
 import { MessageError, MessageSuccess, MessageWarning } from "~/src/ui/composables/floatingUi.ts"
 import LucideChevronLeft from "~icons/lucide/chevron-left"
 import LucideSend from "~icons/lucide/send"
@@ -327,6 +387,7 @@ const managePanelTitle = ref("")
 const initError = ref("")
 const quickPublish = useQuickPublish()
 const settings = useSettings()
+const privateBinAccounts = usePrivateBinAccounts()
 const publishValidation = usePublishValidation()
 const { t } = useAppI18n()
 const hasPlatforms = computed(() => quickPublish.hasPlatforms.value)
@@ -335,6 +396,28 @@ const previewLinkMap = computed<Record<string, string>>(() => quickPublish.state
 const { errorDetailsState, showErrorDetails, storeErrorDetails, hideErrorDetails, clearErrorDetails, reopenErrorDetails } =
   useErrorDetails()
 provide("show-error-details", showErrorDetails)
+
+// 快速发布页「加密分享」：会话内打开的分享面板（manage 式右侧滑入）
+const privateBinPanelKey = ref("")
+const privateBinPanelRef = ref<{ requestClose?: () => Promise<boolean> } | null>(null)
+const currentPrivateBinAccount = computed<PrivateBinAccountView | null>(
+  () => privateBinAccounts.state.items.find((item) => item.platformKey === privateBinPanelKey.value) ?? null
+)
+
+watch(
+  () => quickPublish.state.isLoading,
+  (loading) => {
+    if (!loading) {
+      void privateBinAccounts.load()
+    }
+  }
+)
+
+watch(currentPrivateBinAccount, (account) => {
+  if (!account && privateBinPanelKey.value) {
+    privateBinPanelKey.value = ""
+  }
+})
 const settingsSwitchLoading = ref(false)
 let settingsSwitchLoadingTimer: number | undefined
 
@@ -368,6 +451,7 @@ async function selectHeaderNav(key: HeaderNavKey, disabled: boolean) {
 }
 
 async function navigateToHeaderView(key: HeaderNavKey) {
+  privateBinPanelKey.value = ""
   if (key !== "manage") {
     // 离开文章管理时收起滑入面板，避免面板状态残留到其他视图
     closeManagePanel()
@@ -564,11 +648,16 @@ function handleWindowKeydown(event: KeyboardEvent) {
   }
   if (managePanel.value) {
     closeManagePanel()
+    return
+  }
+  if (privateBinPanelKey.value) {
+    void closePrivateBinSharePanel()
   }
 }
 
 async function openSettings() {
   closeManagePanel()
+  privateBinPanelKey.value = ""
   await settings.setSection("account")
   currentView.value = "settings"
 }
@@ -699,6 +788,16 @@ async function handleAccountFlowBack() {
     }
   }
 
+  if (
+    settings.state.section === "account" &&
+    settings.state.accountView === "select" &&
+    settings.getConfigReturnTarget() === "quick_publish"
+  ) {
+    settings.clearConfigReturnTarget()
+    await backToQuickPublish()
+    return
+  }
+
   if (settings.state.section === "account" && settings.state.accountView !== "list") {
     await settings.backInAccountFlow()
     return
@@ -727,6 +826,36 @@ async function configurePlatform(item: (typeof quickPublish.state.platformItems)
   currentView.value = "settings"
   await settings.setSection("account")
   await settings.openAccountConfig(item.platformKey, item.platformName, "quick_publish")
+}
+
+async function configurePrivateBinAccount(account: PrivateBinAccountView) {
+  currentView.value = "settings"
+  await settings.setSection("account")
+  await settings.openAccountConfig(account.platformKey, account.platformName, "quick_publish")
+}
+
+async function openPrivateBinAccountSetup() {
+  currentView.value = "settings"
+  await settings.setSection("account")
+  settings.openPlatformSelect("quick_publish")
+}
+
+function openPrivateBinSharePanel(account: PrivateBinAccountView) {
+  privateBinPanelKey.value = account.platformKey
+}
+
+async function closePrivateBinSharePanel() {
+  if (!privateBinPanelKey.value) {
+    return
+  }
+  const panel = privateBinPanelRef.value
+  if (panel?.requestClose) {
+    const allowed = await panel.requestClose()
+    if (!allowed) {
+      return
+    }
+  }
+  privateBinPanelKey.value = ""
 }
 
 function isFailed(item: (typeof quickPublish.state.platformItems)[number]) {
@@ -791,6 +920,18 @@ async function handleCookieAuthorized(_result: { ok: boolean }) {
 async function completeConfigIfPublishReady() {
   const platformKey = settings.state.selectedPlatformKey
   if (!platformKey) {
+    return
+  }
+
+  // 分享专用平台（PrivateBin）：配置组件已验证/保存并写回 isAuth/isEnabled；
+  // 不进入发布校验门禁（validatePlatformPublish）与发布启用流程，直接完成账号配置并返回来源。
+  if (isShareOnlyPlatformKey(platformKey)) {
+    const returnTarget = settings.getConfigReturnTarget()
+    await settings.finishAccountConfig()
+    await quickPublish.init()
+    if (returnTarget === "quick_publish") {
+      currentView.value = "quick_publish"
+    }
     return
   }
 
@@ -1093,6 +1234,51 @@ async function retryInit() {
   grid-template-columns repeat(2, minmax(0, 1fr))
   gap 10px
 
+// 快速发布页「加密分享」独立分组（平台网格之后；不混入平台卡片网格）
+.syp-share-section
+  display flex
+  flex-direction column
+  gap 8px
+  margin-top 4px
+
+.syp-share-section__head
+  display flex
+  flex-direction column
+  gap 2px
+
+.syp-share-section__title
+  margin 0
+  font-size 14px
+  font-weight 600
+  color var(--b3-theme-on-background, $syp-text-primary)
+
+.syp-share-section__desc
+  margin 0
+  font-size 12px
+  line-height 1.5
+  color var(--b3-theme-on-surface-light, $syp-text-secondary)
+
+.syp-share-grid
+  display grid
+  grid-template-columns repeat(2, minmax(0, 1fr))
+  gap 10px
+
+.syp-share-section__empty
+  gap 8px
+
+// 分享面板遮罩：相对 .syp-panel 绝对定位（与 manage 面板一致，覆盖整个宿主面板）
+.syp-privatebin-panel-mask
+  position absolute
+  inset 0
+  z-index 40
+  border-radius $syp-radius-xl
+  background rgba(15, 23, 42, 0.32)
+  backdrop-filter blur(2px)
+
+.syp-privatebin-panel
+  z-index 41
+  width min(96%, 520px)
+
 // 加载提示：一行小圆点 + 文案。宽度按内容收缩（不占满区域），只提供"正在加载"这一定性信息
 .syp-platform-loading
   display inline-flex
@@ -1207,5 +1393,8 @@ async function retryInit() {
     gap 8px
 
   .syp-platform-grid
+    grid-template-columns 1fr
+
+  .syp-share-grid
     grid-template-columns 1fr
 </style>
