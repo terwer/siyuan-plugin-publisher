@@ -45,8 +45,8 @@ importers:
         specifier: ^5.5.9
         version: 5.5.9
       js-base64:
-        specifier: ^3.9.7
-        version: 3.9.7
+        specifier: ^3.9.9
+        version: 3.9.9
       katex:
         specifier: ^0.19.1
         version: 0.19.1
@@ -3646,8 +3646,8 @@ packages:
   jose@5.9.6:
     resolution: {integrity: sha512-AMlnetc9+CV9asI19zHmrgS/WYsWUwCn2R7RzlbJWD7F9eWYUTGyBmU9o6PxngtLGOiDGPRu+Uc4fhKzbpteZQ==}
 
-  js-base64@3.9.7:
-    resolution: {integrity: sha512-UT2XYOCbXOXYoymbytretRDFnb6E6vYPqC1blehA/alnG6vRC0mNTQ6ijXYAPtiCG9o1FDNJXJvQtCwbChFDRQ==}
+  js-base64@3.9.9:
+    resolution: {integrity: sha512-1kGGpOEYWVc1wsdmKxvIzfIjJYnA3guGURNove/82PeP2MqjPWEwH1xvfGNBlfXQnKZZ+BeHqr2zBxG3+omDGw==}
 
   js-beautify@2.0.3:
     resolution: {integrity: sha512-cyFbh3tkPhknnTD/0bLf0T0yy2ZIbqL05mttzbt4y1Zfr7NxqXQZ62dkBLKs3oHH/lpjmDRAnciJiSUyOy8XwQ==}
@@ -9504,7 +9504,7 @@ snapshots:
 
   jose@5.9.6: {}
 
-  js-base64@3.9.7: {}
+  js-base64@3.9.9: {}
 
   js-beautify@2.0.3:
     dependencies:
@@ -11778,7 +11778,7 @@ snapshots:
   zhi-github-middleware@0.10.0(typescript@5.9.3):
     dependencies:
       '@octokit/core': 5.2.2
-      js-base64: 3.9.7
+      js-base64: 3.9.9
       zhi-common: 1.40.0(typescript@5.9.3)
       zhi-lib-base: 0.14.0
     transitivePeerDependencies:
