@@ -121,4 +121,19 @@ describe("usePublishValidation", () => {
       }),
     }))
   })
+
+  it("returns canPublish false instead of throwing when adaptor lookup rejects", async () => {
+    const dynCfg = createDynCfg({ isAuth: true, isEnabled: true })
+    const setting = {
+      [DYNAMIC_CONFIG_KEY]: setDynamicJsonCfg([dynCfg]),
+      [dynCfg.platformKey]: { blogid: "" },
+    }
+    mockGetAdaptor.mockRejectedValueOnce(new Error("Invalid platform key"))
+    const { exposed } = mountHarness(setting)
+
+    await expect(exposed.validatePlatformPublish(dynCfg.platformKey)).resolves.toMatchObject({
+      canPublish: false,
+      isAuth: false,
+    })
+  })
 })

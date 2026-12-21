@@ -565,4 +565,71 @@ describe("useQuickPublish", () => {
     expect(quickPublish.state.publishState.errDetails).toContain("9195dc6c-ed82-4cc0-b1c3-f653e5743b26")
     expect(quickPublish.state.publishState.errDetails).toContain("CsdnWebAdaptor.addPost")
   })
+
+  it("keeps other platforms available when one platform validation throws", async () => {
+    let quickPublish!: ReturnType<typeof useQuickPublish>
+
+    const Harness = defineComponent({
+      setup() {
+        quickPublish = useQuickPublish()
+        return () => h("div")
+      },
+    })
+
+    const broken = {
+      platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_Yuque,
+      platformKey: "common_Privatebin",
+      platformName: "PrivateBin",
+      authMode: AuthMode.API,
+      isEnabled: true,
+      isAuth: true,
+      isSys: false,
+      displayOrder: 1,
+    } as DynamicConfig
+    const ready = {
+      ...broken,
+      platformKey: "common_Ready",
+      platformName: "可用平台",
+      displayOrder: 2,
+    } as DynamicConfig
+
+    mockValidatePlatformPublish.mockImplementation(async (platformKey: string) => {
+      if (platformKey === "common_Privatebin") {
+        throw new Error("Invalid platform key")
+      }
+      return { canPublish: true }
+    })
+
+    const store = usePublishSettingStore()
+    store.getSetting = vi.fn().mockResolvedValue({
+      [DYNAMIC_CONFIG_KEY]: setDynamicJsonCfg([broken, ready]),
+      "20260509120000-test": {},
+    } as any)
+
+    mount(Harness, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: "zh_CN",
+            messages: { zh_CN: zhCN },
+          }),
+        ],
+      },
+    })
+
+    await quickPublish.init()
+
+    expect(quickPublish.state.hasDocument).toBe(true)
+    expect(quickPublish.state.docTitle).toBe("快速发布测试文档")
+    expect(quickPublish.state.platformItems.find((item) => item.platformKey === "common_Privatebin")).toMatchObject({
+      isAuthorized: false,
+      isPublishReady: false,
+    })
+    expect(quickPublish.state.platformItems.find((item) => item.platformKey === "common_Ready")).toMatchObject({
+      isAuthorized: true,
+      isPublishReady: true,
+    })
+  })
 })
