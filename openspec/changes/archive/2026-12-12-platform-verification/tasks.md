@@ -82,7 +82,7 @@
   - [x] 4.6.6 Firefox/MV2 分支已修好（`manifest-v2-for-firefox.json` 的 popup 指向通用壳产物 `index.html`，删掉全文注释的死背景脚本）；chrome/edge/firefox 三产物均可构建并打包
   - [x] 4.6.7 发行包已瘦身：`pnpm build` 不再夹带 SPA，`build/siyuan-plugin-publisher-*.zip` 由 **74 项 / 33.66 MB** 降到 **42 项 / 17.90 MB**，无 `index.html` / `chunks/` / `entry.*.js`
   - [x] 4.6.8 构建链转正：插件 lib 唯一出口 `vite.config.ts` → **`dist/`**（与 `makeLink` 默认值一致，`dist` 退役）；`DEV_MODE` 正式构建置 false（原先恒 true）；脚本的 `--outDir` 必须传绝对路径（Vite 会把相对路径按 config 的 `root` 解析，曾误落到 `src/webapp/`）；修掉 `vercelBuild` 调用不存在的 `python3`
-- [ ] 4.7 归档本变更；合并 delta 至 `openspec/specs/`
+- [x] 4.7 归档本变更；合并 delta 至 `openspec/specs/`（2026-12-12：`platform-verification` spec 已新建，`ui-migration` 的 SPA retirement 条款按已实施事实更新——T1 35 平台、三版本缓冲撤回、旧界面回退入口已删除）
 
 
 ## 修复 backlog（按需追加）

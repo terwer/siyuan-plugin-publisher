@@ -324,29 +324,28 @@ The migration SHALL preserve rollback and coexistence with the legacy UI until t
 
 ### Requirement: SPA code retirement SHALL follow explicit acceptance criteria
 
-The system SHALL define and enforce explicit criteria for when legacy SPA code may be removed, must be removed, or must be retained as a compatibility layer. No SPA page SHALL be removed without passing the functional-equivalence checklist.
+The system SHALL define and enforce explicit criteria for when legacy SPA code may be removed, must be removed, or must be retained as a compatibility layer. No SPA page SHALL be removed without passing the functional-equivalence checklist **and** completing OpenSpec change `platform-verification` Gate A (all T1 platforms ✅ in `platform-checklist.md`). Gate D (legacy iframe removal) SHALL NOT occur until every migration surface is available in the current interface and host-verified; the earlier «Gate C plus three release versions» buffer was withdrawn by maintainer decision in `platform-verification` task 4.1.
 
 #### Scenario: Contributor proposes removing a legacy SPA page
 
 - **GIVEN** a contributor proposes removing a legacy SPA page or route
 - **WHEN** the proposal is reviewed
 - **THEN** the 新界面 implementation must cover all user-visible functions of the SPA page
-- **AND** all entrypoints (`topbar.ts`, `widgetInvoke.ts`, document menus) must have switched to `PluginHost.show()`
+- **AND** all entrypoints (`topbar.ts`, document menus) must have switched to `PluginHost.show()`
 - **AND** the data format and storage location must remain compatible with the SPA version
-- **AND** the 新界面 path must have been stable for at least one milestone cycle
-- **AND** closing 「旧界面开关」 must still offer a viable fallback path
+- **AND** Gate A (all T1 platforms ✅) must be satisfied
 
 #### Scenario: A SPA page is still required as a compatibility layer
 
 - **GIVEN** a legacy SPA page is under evaluation for removal
-- **WHEN** any of the following is true: 新界面 has no equivalent feature, bridge coverage is incomplete, the page is required for 旧界面开关关闭时 rollback, or another unmigrated SPA page depends on it
+- **WHEN** any of the following is true: 新界面 has no equivalent feature, bridge coverage is incomplete, or another unmigrated SPA page depends on it
 - **THEN** the SPA page must be retained
-- **AND** it must not be modified in ways that break its existing 旧界面 usage
+- **AND** it must not be modified in ways that break its existing usage
 
 #### Scenario: A SPA page meets mandatory-removal conditions
 
 - **GIVEN** a legacy SPA page is under evaluation for removal
-- **WHEN** any of the following is true: its dependencies are unmaintained and pose security risks, it blocks 新界面 evolution through technical debt, dual-system maintenance cost exceeds retention value, or the 新界面 path has been universally available and stable for a full release cycle
+- **WHEN** any of the following is true: its dependencies are unmaintained and pose security risks, it blocks 新界面 evolution through technical debt, dual-system maintenance cost exceeds retention value, or the 新界面 path has been universally available and host-verified for a full release cycle
 - **THEN** the SPA page must be scheduled for removal
 - **AND** the removal must be tracked through the page-retirement-rate metric
 
