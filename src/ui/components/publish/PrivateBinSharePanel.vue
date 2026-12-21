@@ -392,7 +392,7 @@ onMounted(async () => {
           data-syp-tour="privatebin-format"
         >
           <h3 class="syp-pb-panel__section-title">{{ t("privateBin.panel.settingsSection") }}</h3>
-          <el-form label-width="88px" class="syp-pb-form" @submit.prevent>
+          <el-form label-width="120px" class="syp-pb-form" @submit.prevent>
             <el-form-item :label="t('privateBin.format')">
               <field-guide field="format" inline>
                 <el-radio-group v-model="format" data-testid="privatebin-format">
