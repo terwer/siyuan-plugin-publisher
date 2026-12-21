@@ -94,3 +94,4 @@ _验收中发现的问题在此登记，完成后勾选并回写 checklist。_
 - [x] **#26 Wordpress.com 传输受限**：站点域按客户端特征拒绝 Node fetch；新增 `electron-session-fetch`（宿主网络栈）与用户自备跨域代理两条通路，保留 XML-RPC。见 `openspec/changes/archive/2026-09-19-add-wordpress-com-chromium-transport/`
 - [x] **平台图床默认值缺失**：Typecho / Jvue / Wordpress / Wordpressdotcom / Metaweblog 通用 / Halo / Confluence 默认图床修正为平台图床，新增 `picbedDefaults.spec.ts` 双向覆盖
 - [x] **GitLab 族 `[docpath]` 未解析**：图片曾落到字面量 `[docpath]/images/`；抽出 `resolvePlatformImagePath` 供 GitHub / GitLab 两族共用
+- [ ] **PrivateBin 独立分享撤销 405（#2042）**：插件向官方 PrivateBin 2.1.1（`privatebin/nginx-fpm-alpine:2.1.1`）发送 `DELETE /`（JSON body `pasteid`/`deletetoken`）执行撤销，实例 nginx 返回 `405 Not Allowed`，导致「手动撤销及凭据恢复」端到端失败；实例侧标准撤销为 `GET /?pasteid=…&deletetoken=…`，同一实例该接口可撤销。另有「使用指南」线上文档链接当前 404（本地 `pnpm docs:build` 已生成 `platforms/privatebin`），文档与导航已就绪，待站点发布生效。详见 `.planning/2026-12-21-privatebin-revoke-405/`。
