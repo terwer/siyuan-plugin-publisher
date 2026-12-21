@@ -315,7 +315,8 @@ export const VERIFIED_PLATFORM_ROWS: VerifiedPlatformRows[] = [
     platformKey: "wordpress_Wordpress",
     config: wordpressHelpConfig,
     ConfigClass: WordpressConfig,
-    required: [...COMMON_FORM, "username"],
+    // WordPress 设置页额外提供 REST API / XML-RPC 模式切换行
+    required: [...COMMON_FORM, "username", "apiMode"],
   },
   {
     platformKey: "fs_LocalSystem",
@@ -406,6 +407,10 @@ export function renderableTourAnchors(entry: VerifiedPlatformRows): Set<string> 
     anchors.add("storePath")
     anchors.add("imageStorePath")
     anchors.add("fsYamlType")
+  }
+  if (entry.platformKey === "wordpress_Wordpress") {
+    // WordPress 设置页 header 插槽渲染 API 模式选择行
+    anchors.add("apiMode")
   }
   return anchors
 }
