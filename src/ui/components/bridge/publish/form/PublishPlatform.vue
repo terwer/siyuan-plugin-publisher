@@ -10,12 +10,8 @@
 <script setup lang="ts">
 import { onMounted, reactive } from "vue"
 import { JsonUtil, StrUtil } from "zhi-common"
-import {
-  DynamicConfig,
-  DynamicJsonCfg,
-  getDynPostidKey,
-  isShareOnlyPlatform,
-} from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, DynamicJsonCfg, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
+import { isShareOnlyPlatform } from "~/src/platforms/platformCapabilities.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { svgIcons } from "~/src/utils/svgIcons.ts"

@@ -36,7 +36,10 @@ import { PrivateBinError } from "~/src/adaptors/privatebin/privateBinClient.ts"
 const PLATFORM_KEY = "common_Privatebin-abc123"
 
 const elStubs = {
-  "el-form": { template: "<form><slot /></form>" },
+  "el-form": {
+    props: ["labelWidth"],
+    template: '<form :data-label-width="labelWidth"><slot /></form>',
+  },
   "el-form-item": {
     props: ["label", "required"],
     template: '<div class="form-item" :data-label="label"><slot /></div>',
@@ -69,8 +72,9 @@ const elStubs = {
     template: '<button type="button" :disabled="disabled || loading" @click="$emit(\'click\', $event)"><slot /></button>',
   },
   "el-alert": {
-    props: ["title", "type", "closable"],
-    template: '<div class="el-alert" :data-type="type">{{ title }}<slot /></div>',
+    props: ["title", "type", "closable", "description"],
+    template:
+      '<div class="el-alert" :data-type="type">{{ title }}<span v-if="description" class="el-alert__description">{{ description }}</span><slot /></div>',
   },
   FieldGuide: { template: '<span class="field-guide-stub"><slot /></span>' },
   PrivateBinRevokeSaved: { template: '<div data-testid="revoke-stub" />' },
@@ -135,12 +139,21 @@ describe("PrivateBinSetting", () => {
 
   const currentDynCfg = () => (setting[DYNAMIC_CONFIG_KEY] as DynamicJsonCfg).totalCfg[0]
 
-  it("新建草稿默认启用、未验证，页面底部提供撤销旧分享入口", async () => {
+  it("新建草稿默认启用、未验证，页面底部提供撤销旧分享入口，不渲染自造状态徽标", async () => {
     const wrapper = await mountSetting(createSetting({}))
-    expect(wrapper.get('[data-testid="privatebin-config-status"]').text()).toContain("未验证")
-    expect(wrapper.find('[data-testid="privatebin-config-unverified"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="privatebin-config-status"]').exists()).toBe(false)
+    expect(wrapper.find(".syp-pb-badge").exists()).toBe(false)
+    const unverified = wrapper.get('[data-testid="privatebin-config-unverified"]')
+    expect(unverified.text()).toContain("尚未验证")
+    expect(unverified.attributes("data-type")).toBe("warning")
+    expect(wrapper.find('[data-testid="privatebin-config-verified"]').exists()).toBe(false)
     expect((wrapper.get('[data-testid="privatebin-config-enabled"]').element as HTMLInputElement).checked).toBe(true)
     expect(wrapper.find('[data-testid="revoke-stub"]').exists()).toBe(true)
+    // 字段标签不含「（可选）」避免窄标签折行，且表单标签宽度允许中英文单行显示
+    const labels = wrapper.findAll(".form-item").map((item) => item.attributes("data-label"))
+    expect(labels).toContain("默认格式")
+    expect(labels.some((label) => label?.includes("（可选）"))).toBe(false)
+    expect(wrapper.get('[data-testid="privatebin-config-form"]').attributes("data-label-width")).toBe("110px")
   })
 
   it("验证成功：读取 capabilities，写回 isAuth/isEnabled 与非敏感配置，并上报 ok", async () => {
@@ -160,8 +173,14 @@ describe("PrivateBinSetting", () => {
     })
     // 只保存非敏感配置
     expect(Object.keys(setting[PLATFORM_KEY]).sort()).toEqual(["defaultFormat", "enabled", "endpoint"])
-    expect(wrapper.get('[data-testid="privatebin-config-status"]').text()).toContain("可用")
-    expect(wrapper.get('[data-testid="privatebin-config-verified"]').text()).toContain("验证通过，实例可用")
+    // 验证状态使用通用配置页规范的 el-alert（不再保留自造徽标胶囊）
+    expect(wrapper.find(".syp-pb-badge").exists()).toBe(false)
+    const verified = wrapper.get('[data-testid="privatebin-config-verified"]')
+    expect(verified.text()).toContain(zhCN["setting.blog.vali.ok.metaweblog"])
+    expect(verified.text()).toContain("支持格式：Markdown / 纯文本")
+    expect(verified.text()).toContain("阅后即焚：支持")
+    expect(verified.attributes("data-type")).toBe("success")
+    expect(wrapper.find('[data-testid="privatebin-config-unverified"]').exists()).toBe(false)
     expect(messageSuccess).not.toHaveBeenCalled()
   })
 
@@ -180,7 +199,8 @@ describe("PrivateBinSetting", () => {
       })
     )
     expect(currentDynCfg().isAuth).toBe(false)
-    expect(wrapper.get('[data-testid="privatebin-config-status"]').text()).toContain("未验证")
+    expect(wrapper.find('[data-testid="privatebin-config-verified"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="privatebin-config-unverified"]').text()).toContain("尚未验证")
     expect(wrapper.find('[data-testid="privatebin-config-form"]').exists()).toBe(true)
   })
 
@@ -203,11 +223,13 @@ describe("PrivateBinSetting", () => {
         { isEnabled: true, isAuth: true }
       )
     )
-    expect(wrapper.get('[data-testid="privatebin-config-status"]').text()).toContain("可用")
+    expect(wrapper.find('[data-testid="privatebin-config-verified"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="privatebin-config-unverified"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="privatebin-config-endpoint"]').setValue("https://other.example.com/")
     await flushPromises()
-    expect(wrapper.get('[data-testid="privatebin-config-status"]').text()).toContain("未验证")
+    expect(wrapper.find('[data-testid="privatebin-config-verified"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="privatebin-config-unverified"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="privatebin-config-endpoint-changed"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="privatebin-config-save"]').trigger("click")

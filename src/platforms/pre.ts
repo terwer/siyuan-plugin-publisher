@@ -182,6 +182,7 @@ export const pre = {
       isEnabled: false,
       isAuth: false,
       isSys: false,
+      shareOnly: true,
     },
   ],
   githubCfg: <DynamicConfig[]>[

@@ -153,13 +153,6 @@ const capabilitySummary = computed(() => {
   return t("privateBin.config.verifiedCapabilities", { formats, expiries, burn })
 })
 
-const verifiedAlertTitle = computed(() => {
-  if (state.capabilities && capabilitySummary.value) {
-    return `${t("privateBin.config.verifiedTitle")} ${capabilitySummary.value}`
-  }
-  return t("privateBin.config.verifiedTitle")
-})
-
 const persist = async (hidden: boolean) => {
   const { setting, dynamicConfigArray } = await readDynConfig()
   const dynCfg = getDynCfgByKey(dynamicConfigArray, props.apiType)
@@ -315,7 +308,7 @@ onMounted(load)
     {{ state.loadError }}
   </div>
   <div v-else class="syp-privatebin-setting">
-    <el-form label-width="96px" class="bridge-setting-form" data-testid="privatebin-config-form" @submit.prevent>
+    <el-form label-width="110px" class="bridge-setting-form" data-testid="privatebin-config-form" @submit.prevent>
       <el-alert :title="t('privateBin.config.tip')" type="info" :closable="false" class="top-tip" />
 
       <el-form-item :label="t('privateBin.config.endpoint')" required data-syp-tour="endpoint">
@@ -383,18 +376,12 @@ onMounted(load)
           >
             {{ t("setting.blog.save") }}
           </el-button>
-          <span
-            class="syp-pb-badge"
-            :class="state.verified ? 'is-ready' : 'is-pending'"
-            data-testid="privatebin-config-status"
-          >
-            {{ state.verified ? t("privateBin.status.available") : t("privateBin.status.unverified") }}
-          </span>
         </div>
 
         <el-alert
           v-if="state.verified"
-          :title="verifiedAlertTitle"
+          :title="t('setting.blog.vali.ok.metaweblog')"
+          :description="capabilitySummary"
           type="success"
           :closable="false"
           class="top-tip"
@@ -403,7 +390,7 @@ onMounted(load)
         <el-alert
           v-else
           :title="t('privateBin.config.unverifiedTip')"
-          type="info"
+          type="warning"
           :closable="false"
           class="top-tip"
           data-testid="privatebin-config-unverified"
@@ -456,20 +443,4 @@ onMounted(load)
     font-size 12px
     line-height 1.5
     color var(--b3-theme-on-surface-light, $syp-text-secondary)
-
-.syp-pb-badge
-  display inline-flex
-  align-items center
-  width fit-content
-  padding 2px 7px
-  border-radius 999px
-  font-size 11px
-
-  &.is-ready
-    background $syp-badge-ready-bg
-    color $syp-badge-ready-text
-
-  &.is-pending
-    background var(--b3-card-warning-background, $syp-status-warning-bg)
-    color var(--b3-theme-warning, $syp-warning)
 </style>

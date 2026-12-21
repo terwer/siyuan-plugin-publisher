@@ -352,7 +352,7 @@ import {
   usePrivateBinAccounts,
   type PrivateBinAccountView,
 } from "~/src/ui/composables/usePrivateBinAccounts.ts"
-import { isShareOnlyPlatformKey } from "~/src/platforms/dynamicConfig.ts"
+import { isShareOnlyPlatformKey } from "~/src/platforms/platformCapabilities.ts"
 import { MessageError, MessageSuccess, MessageWarning } from "~/src/ui/composables/floatingUi.ts"
 import LucideChevronLeft from "~icons/lucide/chevron-left"
 import LucideSend from "~icons/lucide/send"
@@ -1275,10 +1275,6 @@ async function retryInit() {
   background rgba(15, 23, 42, 0.32)
   backdrop-filter blur(2px)
 
-.syp-privatebin-panel
-  z-index 41
-  width min(96%, 520px)
-
 // 加载提示：一行小圆点 + 文案。宽度按内容收缩（不占满区域），只提供"正在加载"这一定性信息
 .syp-platform-loading
   display inline-flex
@@ -1344,6 +1340,13 @@ async function retryInit() {
   border-left 1px solid var(--b3-border-color, $syp-border-primary)
   border-radius 0 $syp-sm-card-radius $syp-sm-card-radius 0
   box-shadow -8px 0 24px rgba(0, 0, 0, 0.12)
+
+// PrivateBin 分享面板：复用 .syp-manage-panel 的侧滑布局，但必须位于
+// 遮罩（.syp-privatebin-panel-mask z-index 40）之上，并使用更宽的分享面板宽度。
+// 必须放在基础 .syp-manage-panel 规则之后并用组合选择器提高特异性，避免被其 z-index/width 覆盖。
+.syp-manage-panel.syp-privatebin-panel
+  z-index 41
+  width min(96%, 520px)
 
 .syp-manage-panel__head
   display flex

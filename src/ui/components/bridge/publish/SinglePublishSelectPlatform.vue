@@ -10,12 +10,8 @@
 <script setup lang="ts">
 import { markRaw, onBeforeMount, reactive, ref } from "vue"
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
-import {
-  DynamicConfig,
-  DynamicJsonCfg,
-  getDynPostidKey,
-  isShareOnlyPlatform,
-} from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, DynamicJsonCfg, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
+import { isShareOnlyPlatform } from "~/src/platforms/platformCapabilities.ts"
 import { JsonUtil, ObjectUtil, StrUtil } from "zhi-common"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
 import { removeTitleNumber } from "~/src/utils/titleNumber.ts"
