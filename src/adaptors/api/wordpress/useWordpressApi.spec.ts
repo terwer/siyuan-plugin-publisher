@@ -91,6 +91,8 @@ describe("test useWordpressApi mode dispatch and capabilities", () => {
     expect(merged.featuredImageEnabled).toBe(true)
     expect(merged.coverEnabled).toBe(true)
     expect(merged.coverMode).toBe(CoverMode.Upload)
+    expect(merged.remoteImageUploadSupported).toBe(true)
+    expect(merged.platformImageUrlPatterns).toEqual([])
     expect(blogApi).toBeInstanceOf(WordpressRestApiAdaptor)
   })
 
@@ -259,6 +261,26 @@ describe("test useWordpressApi mode dispatch and capabilities", () => {
     expect(cfg.featuredImageEnabled).toBe(true)
     expect(cfg.coverEnabled).toBe(true)
     expect(cfg.coverMode).toBe(CoverMode.Upload)
+    expect(cfg.remoteImageUploadSupported).toBe(true)
+    expect(cfg.platformImageUrlPatterns).toEqual([])
     expect(blogApi).toBeInstanceOf(WordpressRestApiAdaptor)
+  })
+
+  it("keeps WordPress remote image upload capability over stale stored values and preserves user force switch", async () => {
+    mockStoredConfig({
+      home: "https://demo.example.com",
+      apiUrl: "https://demo.example.com/xmlrpc.php",
+      username: "user",
+      password: "pass",
+      remoteImageUploadSupported: false,
+      platformImageUrlPatterns: ["^https?://stale\\.example\\.com/"],
+      forceUploadRemoteImages: true,
+    })
+
+    const { cfg } = await useWordpressApi(PLATFORM_KEY)
+
+    expect(cfg.remoteImageUploadSupported).toBe(true)
+    expect(cfg.platformImageUrlPatterns).toEqual([])
+    expect(cfg.forceUploadRemoteImages).toBe(true)
   })
 })

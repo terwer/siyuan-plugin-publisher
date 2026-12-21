@@ -35,6 +35,10 @@ class YuquewebConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到语雀图床。
+    // 附件上传后的图片地址位于 cdn.nlark.com（*.nlark.com）。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = ["^https?://([a-z0-9-]+\\.)*nlark\\.com/"]
   }
 }
 

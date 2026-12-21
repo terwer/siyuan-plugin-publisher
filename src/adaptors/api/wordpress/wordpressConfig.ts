@@ -60,6 +60,9 @@ class WordpressConfig extends MetaweblogConfig {
     // WordPress 支持发布状态与自定义发布时间（XML-RPC 模式由运行时关闭发布时间）
     this.postStatusEnabled = true
     this.publishTimeEnabled = this.apiMode === "rest"
+    // issue #1580：WordPress 媒体库图片位于站点域名下（/wp-content/uploads/），由同站点判断跳过。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

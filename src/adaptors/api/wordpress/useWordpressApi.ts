@@ -121,6 +121,10 @@ export const useWordpressApi = async (key?: string, newCfg?: WordpressConfig) =>
   cfg.featuredImageEnabled = true
   cfg.coverEnabled = true
   cfg.coverMode = CoverMode.Upload
+  // issue #1580：WordPress 媒体库图片位于站点域名下（/wp-content/uploads/），由同站点判断跳过。
+  // 运行时统一声明平台只读能力位，覆盖历史存储或普通对象中的缺失/旧值；用户开关保持原值。
+  cfg.remoteImageUploadSupported = true
+  cfg.platformImageUrlPatterns = []
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true

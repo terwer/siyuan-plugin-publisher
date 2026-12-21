@@ -32,6 +32,10 @@ export class WechatConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到公众号图床。
+    // 公众号素材上传返回的图片位于微信图片 CDN（mmbiz.qpic.cn）。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = ["^https?://mmbiz\\.qpic\\.cn/"]
     // 公众号不执行 LaTeX，使用 MathJax 内联 SVG
     this.mathRenderMode = MathRenderModeEnum.Svg
   }

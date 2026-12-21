@@ -10,6 +10,7 @@
 import { BlogAdaptor, BlogConfig, WebAdaptor, YamlConvertAdaptor } from "zhi-blog-api"
 import { useAstroApi } from "~/src/adaptors/api/astro/useAstroApi.ts"
 import { useCnblogsApi } from "~/src/adaptors/api/cnblogs/useCnblogsApi.ts"
+import { useWriteFreelyApi } from "~/src/adaptors/api/writefreely/useWriteFreelyApi.ts"
 import { useConfluenceApi } from "~/src/adaptors/api/confluence/useConfluenceApi.ts"
 import { useDocsifyApi } from "~/src/adaptors/api/docsify/useDocsifyApi.ts"
 import { useGitlabastroApi } from "~/src/adaptors/api/gitlab-astro/useGitlabastroApi.ts"
@@ -90,6 +91,11 @@ class Adaptors {
       }
       case SubPlatformType.Common_Confluence: {
         const { cfg } = await useConfluenceApi(key, newCfg)
+        conf = cfg
+        break
+      }
+      case SubPlatformType.Common_WriteFreely: {
+        const { cfg } = await useWriteFreelyApi(key, newCfg)
         conf = cfg
         break
       }
@@ -310,6 +316,11 @@ class Adaptors {
       }
       case SubPlatformType.Common_Confluence: {
         const { blogApi } = await useConfluenceApi(key, newCfg)
+        blogAdaptor = blogApi
+        break
+      }
+      case SubPlatformType.Common_WriteFreely: {
+        const { blogApi } = await useWriteFreelyApi(key, newCfg)
         blogAdaptor = blogApi
         break
       }

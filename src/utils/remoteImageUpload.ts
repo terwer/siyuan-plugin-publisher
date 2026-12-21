@@ -176,13 +176,17 @@ export const isPlatformImageUrl = (url: string, config?: RemoteImageUploadConfig
   }
 
   const value = url.trim()
+  // 协议相对地址（//host/...）补全协议后再匹配平台声明的 URL 正则，
+  // 与同站点判断的解析口径保持一致。
+  const normalizedValue = toDownloadableImageUrl(value)
   for (const pattern of config.platformImageUrlPatterns ?? []) {
     const source = String(pattern ?? "").trim()
     if (!source) {
       continue
     }
     try {
-      if (new RegExp(source, "i").test(value)) {
+      const regex = new RegExp(source, "i")
+      if (regex.test(value) || regex.test(normalizedValue)) {
         return true
       }
     } catch {

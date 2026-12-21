@@ -138,6 +138,11 @@ export class MetaweblogConfig extends CommonBlogConfig {
     // MetaWeblog 协议自带 metaWeblog.newMediaObject（见 metaweblogBlogApiAdaptor），
     // 平台图床可用，新账号默认选「当前平台」；显式选择「不使用」不会被覆盖
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：MetaWeblog 系平台支持把正文里的第三方外链图片转存到平台图床。
+    // 上传后的图片位于站点域名下（如 /usr/uploads/、/wp-content/uploads/），由同站点判断跳过。
+    this.remoteImageUploadSupported = true
+    // 子类可按平台图床的固定域名补充正则；默认空数组由同站点判断覆盖。
+    this.platformImageUrlPatterns = []
   }
 }
 

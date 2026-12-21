@@ -45,6 +45,13 @@ class BilibiliConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到 B 站图床。
+    // 上传后的图片位于 i*.hdslb.com 等地址，与适配器 isBilibiliImageHost 的判断一致。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = [
+      "^https?://([a-z0-9-]+\\.)*hdslb\\.com/",
+      "^https?://([a-z0-9-]+\\.)*biliimg\\.com/",
+    ]
   }
 }
 

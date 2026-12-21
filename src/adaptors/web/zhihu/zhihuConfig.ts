@@ -34,6 +34,13 @@ class ZhihuConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到知乎图床。
+    // 上传后的图片位于 pic*.zhimg.com；公式图片由 www.zhihu.com/equation 输出。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = [
+      "^https?://([a-z0-9-]+\\.)*zhimg\\.com/",
+      "^https?://www\\.zhihu\\.com/equation",
+    ]
     // 知乎使用平台公式图片
     this.mathRenderMode = MathRenderModeEnum.RemoteImage
     this.mathImageUrlTemplate = "//www.zhihu.com/equation?tex={tex}"
