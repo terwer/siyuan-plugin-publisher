@@ -151,7 +151,8 @@ const usePicgoBridge = () => {
         }
       }
       // 图片发现、上传与链接替换统一由 zhi-siyuan-picgo 处理（3.2.1+ 已支持数据库图片，
-      // 3.3.0+ 支持通过 includeRemoteImages 上传外链图片）。
+      // 3.3.0+ 支持通过 includeRemoteImages 上传外链图片；3.4.0+ 保留多图文件映射并支持
+      // 尖括号、协议相对与 HTML <img> 外链）。
       const picgoPostResult = await picgoManager.uploadMarkdownImages(pageId, attrs, mdForUpload, {
         includeRemoteImages,
       })
