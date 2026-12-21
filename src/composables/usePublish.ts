@@ -574,8 +574,11 @@ const usePublish = () => {
         post.wp_slug = `${newSlug}`
       }
 
-      // 发布状态
-      post.post_status = PostStatusEnum.PostStatusEnum_Publish
+      // 发布状态：保留从平台 getPost 回读的既有状态（草稿/私密/待审/定时等）；
+      // 仅在状态为空或未定义时补默认发布，避免新建与无状态平台丢失默认行为。
+      if (StrUtil.isEmptyString(post.post_status as unknown as string)) {
+        post.post_status = PostStatusEnum.PostStatusEnum_Publish
+      }
       return post
     },
 
