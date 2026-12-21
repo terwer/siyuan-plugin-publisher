@@ -38,4 +38,27 @@ describe("useCsdnWeb 封面能力位", () => {
     expect(cfg.coverEnabled).toBe(true)
     expect(cfg.featuredImageEnabled).toBe(true)
   })
+
+  it("已保存配置里的旧能力位不会关掉外链转存，用户开关与图床设置保留", async () => {
+    stored.setting = {
+      custom_Csdn: {
+        remoteImageUploadSupported: false,
+        platformImageUrlPatterns: [],
+        picgoPicbedSupported: false,
+        bundledPicbedSupported: false,
+        forceUploadRemoteImages: true,
+        picbedService: "bundled",
+        password: "cookie",
+      },
+    }
+
+    const { cfg } = await useCsdnWeb("custom_Csdn")
+
+    expect(cfg.remoteImageUploadSupported).toBe(true)
+    expect(cfg.platformImageUrlPatterns.some((pattern) => new RegExp(pattern).test("https://i-blog.csdnimg.cn/direct/a.png"))).toBe(true)
+    expect(cfg.picgoPicbedSupported).toBe(false)
+    expect(cfg.bundledPicbedSupported).toBe(true)
+    expect(cfg.forceUploadRemoteImages).toBe(true)
+    expect(cfg.picbedService).toBe("bundled")
+  })
 })

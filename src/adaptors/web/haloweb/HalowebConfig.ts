@@ -47,6 +47,11 @@ class HalowebConfig extends CommonWebConfig {
     this.categoryType = CategoryTypeEnum.CategoryType_Multi
     this.allowCateChange = true
     this.knowledgeSpaceEnabled = false
+    // issue #1580：支持把正文里的第三方外链图片转存到 Halo 附件库。
+    // 本地存储的附件地址位于站点域名下（/upload/），由同站点判断跳过；
+    // 站点配置 S3 等外部存储时返回的第三方存储域名无法预先声明为固定模式（已知限制）。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

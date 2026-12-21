@@ -71,6 +71,16 @@ describe("isPlatformImageUrl", () => {
     expect(isPlatformImageUrl("https://cnblogs.com.evil.example/a.png", cnblogs)).toBe(false)
   })
 
+  it("matches platform URL patterns for protocol-relative images", () => {
+    expect(isPlatformImageUrl("//img2024.cnblogs.com/blog/1/a.png", cnblogs)).toBe(true)
+    expect(
+      isPlatformImageUrl("//pic4.zhimg.com/v2-a.png", {
+        home: "https://zhuanlan.zhihu.com",
+        platformImageUrlPatterns: ["^https?://([a-z0-9-]+\\.)*zhimg\\.com/"],
+      })
+    ).toBe(true)
+  })
+
   it("falls back to same-site comparison when no pattern is declared", () => {
     expect(
       isPlatformImageUrl("https://img.example.com/a.png", { home: "https://example.com" })

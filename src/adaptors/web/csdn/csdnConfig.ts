@@ -57,6 +57,13 @@ export class CsdnConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到 CSDN 图床。
+    // 上传后的图片位于 *.csdnimg.cn；与适配器既有封面图床判断的 *.csdn.net 保持一致。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = [
+      "^https?://([a-z0-9-]+\\.)*csdnimg\\.cn/",
+      "^https?://([a-z0-9-]+\\.)*csdn\\.net/",
+    ]
     // CSDN 正文使用 KaTeX 渲染公式
     this.mathRenderMode = MathRenderModeEnum.KaTeX
   }

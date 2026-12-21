@@ -68,4 +68,29 @@ describe("web platform bundled picbed defaults", () => {
     expect(cfg.bundledPicbedSupported).toBe(true)
     expect(cfg.picbedService).toBe(PicbedServiceTypeEnum.None)
   })
+
+  it("provides remote image capability defaults on web configs", () => {
+    const cfg = safeMergeConfig<ZhihuConfig>("{}", ZhihuConfig, ["", "", ""])
+
+    expect(cfg.remoteImageUploadSupported).toBe(true)
+    expect(cfg.forceUploadRemoteImages).toBe(false)
+    expect(cfg.platformImageUrlPatterns.length).toBeGreaterThan(0)
+  })
+
+  it("keeps the remote image capability off for web platforms without a declaration", () => {
+    const cfg = safeMergeConfig<ZhihuConfig>(
+      JSON.stringify({
+        remoteImageUploadSupported: false,
+        platformImageUrlPatterns: [],
+        forceUploadRemoteImages: true,
+        picbedService: PicbedServiceTypeEnum.Bundled,
+      }),
+      ZhihuConfig,
+      ["", "", ""]
+    )
+
+    expect(cfg.remoteImageUploadSupported).toBe(true)
+    expect(cfg.forceUploadRemoteImages).toBe(true)
+    expect(cfg.picbedService).toBe(PicbedServiceTypeEnum.Bundled)
+  })
 })

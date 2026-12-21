@@ -8,7 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { Post } from "zhi-blog-api"
+import { MediaObject, Post } from "zhi-blog-api"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { CsdnConfig } from "~/src/adaptors/web/csdn/csdnConfig.ts"
 import { CsdnWebAdaptor } from "~/src/adaptors/web/csdn/csdnWebAdaptor.ts"
@@ -241,5 +241,28 @@ describe("CsdnWebAdaptor 封面", () => {
     const cfg = new CsdnConfig("", "cookie")
     expect(cfg.coverEnabled).toBe(true)
     expect(cfg.featuredImageEnabled).toBe(true)
+  })
+})
+
+describe("CsdnWebAdaptor 图片上传契约", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("uploadFile 返回平台图片 URL，供外链图片转存替换发布副本", async () => {
+    const { api, webFetch, webFormFetch } = createAdaptor()
+    webFetch.mockResolvedValue({ code: 200, msg: "success", data: uploadCredential() })
+    webFormFetch.mockResolvedValue({
+      code: 200,
+      data: { imageUrl: CSDN_COVER, targetObjectKey: "direct/blog_cover.png" },
+    })
+
+    const result = await api.uploadFile(new MediaObject("cover.png", "image/png", new Uint8Array([1, 2, 3])))
+
+    expect(result).toEqual({
+      id: "direct/blog_cover.png",
+      object_key: "direct/blog_cover.png",
+      url: CSDN_COVER,
+    })
   })
 })
