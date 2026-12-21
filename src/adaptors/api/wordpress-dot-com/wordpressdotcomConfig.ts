@@ -51,6 +51,9 @@ class WordpressdotcomConfig extends MetaweblogConfig {
     // （与 JSON / multipart 侧同义，见 resolveXmlrpcTransport）。**不内置共享代理地址**。
     // 该开关同时决定配置页是否渲染「跨域代理地址」输入框（见 CommonBlogSetting.vue）。
     this.isCorsProxy = true
+    // issue #1580：WordPress.com 媒体库图片位于站点域名下（/wp-content/uploads/），由同站点判断跳过。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

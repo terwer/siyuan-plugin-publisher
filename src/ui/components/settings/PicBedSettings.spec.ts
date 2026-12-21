@@ -230,6 +230,65 @@ describe("PicBedSettings", () => {
     expect(wrapper.text()).toContain("Missing required field token")
   })
 
+  it("shows and enables the remote image switch for bundled-only web platforms and persists it", async () => {
+    mockSetting["dynamic-config"] = JSON.stringify({
+      totalCfg: [
+        {
+          platformType: "Custom",
+          subPlatformType: "Custom_Zhihu",
+          platformKey: "custom_Zhihu",
+          platformName: "知乎",
+          isEnabled: true,
+        },
+      ],
+    })
+    ;(mockSetting as any).custom_Zhihu = JSON.stringify({ picbedService: "bundled" })
+    mockGetCfg.mockResolvedValue({
+      picbedService: "bundled",
+      picgoPicbedSupported: false,
+      bundledPicbedSupported: true,
+      remoteImageUploadSupported: true,
+      forceUploadRemoteImages: false,
+    })
+
+    try {
+      const wrapper = mountPicbed()
+      await flushPromises()
+      await wrapper.findAll("button").find((button) => button.text().includes("查看平台偏好"))!.trigger("click")
+      await flushPromises()
+
+      expect(wrapper.text()).toContain("知乎")
+      const toggle = wrapper.find(".syp-picbed-remote input")
+      expect(toggle.exists()).toBe(true)
+      expect(toggle.attributes("disabled")).toBeUndefined()
+      expect(wrapper.text()).not.toContain(zhCN["picbed.remoteImage.disabledBundled"])
+
+      await toggle.setValue(true)
+      await wrapper.findAll("button").find((button) => button.text() === "保存")!.trigger("click")
+      await flushPromises()
+
+      expect(mockUpdateSetting).toHaveBeenCalled()
+      expect(mockGetCfg).toHaveBeenCalledWith("custom_Zhihu")
+      expect((mockSetting as any).custom_Zhihu).toMatchObject({
+        picbedService: "bundled",
+        forceUploadRemoteImages: true,
+      })
+    } finally {
+      mockSetting["dynamic-config"] = JSON.stringify({
+        totalCfg: [
+          {
+            platformType: "Metaweblog",
+            subPlatformType: "Cnblogs",
+            platformKey: "metaweblog_Cnblogs",
+            platformName: "博客园",
+            isEnabled: true,
+          },
+        ],
+      })
+      delete (mockSetting as any).custom_Zhihu
+    }
+  })
+
   it("shows the remote image switch for declared platforms and disables it for \"none\"", async () => {
     const wrapper = mountPicbed()
     await flushPromises()
