@@ -1,6 +1,6 @@
 # 平台测试目标
 
-`siyuan-plugin-publisher` 的全部平台来自 `SubPlatformType`（`src/platforms/dynamicConfig.ts`），共 **50 个**。本文记录每个平台在哪里验证，以及目前缺什么。
+`siyuan-plugin-publisher` 的全部平台来自 `SubPlatformType`（`src/platforms/dynamicConfig.ts`），共 **49 个**枚举成员（含 `NONE`；按平台 key 计 48 个唯一项，Halo 两套本地实例共用 `common_Halo` 一个 key）。本文记录每个平台在哪里验证，以及目前缺什么。
 
 维护规则：新增平台时在本表追加一行；测试目标变更时同步改这里，不要只写在 issue 里。
 
@@ -74,7 +74,7 @@ Docsify 无构建步骤，发布 = 提交 `.md` 文件，最适合自动化验�
 | Telegraph | `common_Telegraph` | 公开 API，无需账号 | 可直测 |
 | Confluence | `common_Confluence` | Atlassian 实例 | 无 |
 
-Halo 两套实例的账号在 `~/.dsh/secrets/halo2-local-*` / `halo29-local-*`，端口规划见 `D:\Users\Administrator\Documents\docker\halo2-docker\account.txt`。
+Halo 两套本地实例的账号存放在本地凭据库（按实例命名，本文件不记录具体凭据信息），端口规划见本地 Docker 服务规划文档。
 
 ## 四、Metaweblog 类（4 个）
 
@@ -92,7 +92,7 @@ Halo 两套实例的账号在 `~/.dsh/secrets/halo2-local-*` / `halo29-local-*`�
 | WordPress（自托管） | `wordpress_Wordpress` | 本地 Docker，**8090** | ✅ 已就绪 |
 | WordPress.com | `wordpress_Wordpressdotcom` | WordPress.com 账号 | 需账号 |
 
-本地 WordPress 账号在 `~/.dsh/secrets/wordpress-local-*`。
+本地 WordPress 账号存放在本地凭据库（按平台命名，本文件不记录具体凭据信息）。
 
 ## 六、Web / Custom 类（9 个）
 
@@ -126,9 +126,9 @@ Halo 两套实例的账号在 `~/.dsh/secrets/halo2-local-*` / `halo29-local-*`�
 
 ## 凭据
 
-所有凭据在 `~/.dsh/secrets/`，按名字读取，不要打印或写进评论。清单见该目录的 `README.md`。
+所有凭据存放在本地凭据库，按名称读取，不要打印或写进评论。凭据清单见本地凭据库的说明文档。
 
-GitHub 类统一使用 `github-agent-token`（terwer 身份）。验证中的提交要么回滚，要么在 PR 里说明。
+GitHub 类统一使用 GitHub 测试凭据（terwer 身份）。验证中的提交要么回滚，要么在 PR 里说明。
 
 ## 汇总
 
@@ -144,4 +144,4 @@ GitHub 类统一使用 `github-agent-token`（terwer 身份）。验证中的提
 | System | 1 | 1 | 0 |
 | **合计** | **48** | **15** | **33** |
 
-> 注：Halo 计两个实例但一个平台 key，故按平台 key 计 48 个唯一项（50 个枚举含 `NONE` 与重复的 Halo）。
+> 注：`SubPlatformType` 共 49 个枚举成员（含 `NONE`），按平台 key 计 48 个唯一项；Halo 两套本地实例共用 `Common_Halo` 一个 key，故本表按实例列两行、汇总按平台 key 计一次。
