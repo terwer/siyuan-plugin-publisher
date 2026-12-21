@@ -945,6 +945,27 @@ class WordpressRestApiAdaptor extends BaseBlogApi {
         const formData = createFormData()
         const result = await this.apiFormFetch(candidate.url, [this.buildFormHeaders()], formData)
         const data = this.assertRestResponse(result, undefined)
+        const record = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, any>) : undefined
+        const hasMediaResponseMarker =
+          !!record &&
+          (record.id !== undefined ||
+            record.attachment_id !== undefined ||
+            typeof record.source_url === "string" ||
+            typeof record.url === "string" ||
+            typeof record.code === "string")
+        if (!hasMediaResponseMarker && index < candidates.length - 1) {
+          // 固定链接为 plain 时 `/wp-json/` 会返回 HTML 404，multipart 通路把非 JSON 响应
+          // 解析成 `{}`，此时需要按路由不可用切换到 `?rest_route=` 候选重试。
+          const mediaRouteError = createRestError("WordPress REST API 媒体上传路由不可用", {
+            code: "rest_no_route",
+            status: 404,
+          })
+          routeError = routeError ?? mediaRouteError
+          this.logger.warn(
+            `WordPress REST 媒体上传路由回退（${candidate.style} -> 下一候选）：响应不是有效的 WordPress JSON`
+          )
+          continue
+        }
         this.restStyle = candidate.style
         return data
       } catch (e) {

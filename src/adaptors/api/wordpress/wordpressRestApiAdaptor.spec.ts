@@ -869,6 +869,24 @@ describe("WordpressRestApiAdaptor 特色图片与媒体上传", () => {
     expect(attachment.id).toBe("88")
   })
 
+  it("newMediaObject 遇到被解析为空对象的 HTML 响应时回退另一路由风格", async () => {
+    const { api, apiFormFetch } = createAdaptor()
+    apiFormFetch
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ id: 89, source_url: "https://demo.example.com/c.png" })
+    const media = new MediaObject("c.png", "image/png", Buffer.from("image-bytes"))
+
+    const attachment = await api.newMediaObject(media)
+
+    expect(apiFormFetch).toHaveBeenCalledTimes(2)
+    expect(String(apiFormFetch.mock.calls[0][0])).toBe("https://demo.example.com/wp-json/wp/v2/media")
+    expect(String(apiFormFetch.mock.calls[1][0])).toBe(
+      "https://demo.example.com/?rest_route=/wp/v2/media"
+    )
+    expect(attachment.id).toBe("89")
+    expect(attachment.url).toBe("https://demo.example.com/c.png")
+  })
+
   it("newMediaObject 将 WordPress 错误响应转为可读错误", async () => {
     const { api, apiFormFetch } = createAdaptor()
     apiFormFetch.mockResolvedValueOnce(
