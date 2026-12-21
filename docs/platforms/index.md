@@ -18,6 +18,7 @@
 | [Notion（API）](/platforms/common-notion) | API Token | 发布为 Notion 页面，支持分类与标签 |
 | [Halo（API）](/platforms/common-halo) | API | 适用于继续维护 Halo 2.9 站点 |
 | [Confluence](/platforms/confluence) | API | 发布为 Confluence 页面 |
+| [WriteFreely](/platforms/common-writefreely) | API Token | 发布 Markdown 到自托管 WriteFreely 博客 |
 
 ## GitHub 系静态博客
 

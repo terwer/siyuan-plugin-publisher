@@ -161,6 +161,18 @@ export const pre = {
     },
     {
       platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_WriteFreely,
+      platformKey: "common_WriteFreely",
+      platformName: "WriteFreely",
+      platformIcon: svgIcons.iconWriteFreely,
+      i18n: { description: "setting.platform.common.writefreely.desc" },
+      authMode: AuthMode.API,
+      isEnabled: false,
+      isAuth: false,
+      isSys: false,
+    },
+    {
+      platformType: PlatformType.Common,
       subPlatformType: SubPlatformType.Common_PrivateBin,
       platformKey: "common_Privatebin",
       platformName: "PrivateBin",

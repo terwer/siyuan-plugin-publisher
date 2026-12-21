@@ -14,6 +14,7 @@ const platformGroups = [
       { text: "Notion（API）", link: "/platforms/common-notion" },
       { text: "Halo（API）", link: "/platforms/common-halo" },
       { text: "Confluence", link: "/platforms/confluence" },
+      { text: "WriteFreely", link: "/platforms/common-writefreely" },
     ],
   },
   {

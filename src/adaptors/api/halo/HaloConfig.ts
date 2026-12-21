@@ -56,6 +56,11 @@ class HaloConfig extends CommonBlogConfig {
     // Halo 自带附件上传（见 HaloApiAdaptor.newMediaObject），平台图床可用，
     // 新账号默认选「当前平台」；显式选择「不使用」不会被覆盖
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到 Halo 附件库。
+    // 本地存储的附件地址位于站点域名下（/upload/），由同站点判断跳过；
+    // 站点配置 S3 等外部存储时返回的第三方存储域名无法预先声明为固定模式（已知限制）。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

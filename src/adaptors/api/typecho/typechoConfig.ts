@@ -41,6 +41,9 @@ class TypechoConfig extends MetaweblogConfig {
     this.categoryType = CategoryTypeEnum.CategoryType_Multi
     this.allowCateChange = true
     this.knowledgeSpaceEnabled = false
+    // issue #1580：Typecho 附件位于站点域名下（/usr/uploads/），由同站点判断跳过。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

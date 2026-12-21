@@ -33,6 +33,10 @@ class JianshuConfig extends CommonWebConfig {
     this.picgoPicbedSupported = false
     this.bundledPicbedSupported = true
     this.picbedService = PicbedServiceTypeEnum.Bundled
+    // issue #1580：支持把正文里的第三方外链图片转存到简书图床。
+    // 图片上传后的地址位于 upload-images.jianshu.io（*.jianshu.io）。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = ["^https?://([a-z0-9-]+\\.)*jianshu\\.io/"]
     this.placeholder.knowledgeSpaceReadonlyModeTip =
       "由于简书平台的限制，暂时不支持编辑所属笔记本。如果您想移动文档，请先点击取消删除该文档，然后重新选择新的笔记本发布"
   }

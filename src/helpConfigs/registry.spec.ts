@@ -26,6 +26,7 @@ import { wechatHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom
 import { bilibiliHelpConfig } from "~/src/helpConfigs/pages/platform-config/custom-bilibili"
 import { cnblogsHelpConfig } from "~/src/helpConfigs/pages/platform-config/metaweblog-cnblogs"
 import { telegraphHelpConfig } from "~/src/helpConfigs/pages/platform-config/telegraph"
+import { writeFreelyHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-writefreely"
 import { confluenceHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-confluence"
 import { hexoHelpConfig } from "~/src/helpConfigs/pages/platform-config/common-github-hexo"
 import { hugoHelpConfig } from "~/src/helpConfigs/pages/platform-config/github-hugo"
@@ -202,6 +203,7 @@ describe("verified platform help configs", () => {
     bilibiliHelpConfig,
     telegraphHelpConfig,
     confluenceHelpConfig,
+    writeFreelyHelpConfig,
     hexoHelpConfig,
     hugoHelpConfig,
     jekyllHelpConfig,

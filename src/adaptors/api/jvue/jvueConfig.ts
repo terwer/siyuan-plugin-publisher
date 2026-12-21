@@ -40,6 +40,10 @@ class JvueConfig extends MetaweblogConfig {
     this.categoryType = CategoryTypeEnum.CategoryType_Multi
     this.allowCateChange = true
     this.knowledgeSpaceEnabled = false
+    // issue #1580：Jvue 服务端图片上传依赖站点侧外部对象存储配置，当前无法确认稳定的图片地址契约，
+    // 暂不开启外链图片转存（即使 MetaWeblog 基类开启也保持关闭），待平台侧地址契约明确后再启用。
+    this.remoteImageUploadSupported = false
+    this.platformImageUrlPatterns = []
   }
 }
 

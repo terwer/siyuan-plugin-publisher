@@ -48,6 +48,9 @@ class WordpressConfig extends MetaweblogConfig {
     this.coverEnabled = true
     this.coverMode = CoverMode.Upload
     this.featuredImageEnabled = true
+    // issue #1580：WordPress 媒体库图片位于站点域名下（/wp-content/uploads/），由同站点判断跳过。
+    this.remoteImageUploadSupported = true
+    this.platformImageUrlPatterns = []
   }
 }
 

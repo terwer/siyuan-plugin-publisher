@@ -49,6 +49,12 @@
 
 > 须在快速发布 + 平台配置中验证；`pnpm build` 通过。
 
+### 待宿主验收的新平台
+
+| 平台 | platformKey | Cfg | Pub | Upd | Del | Img | 查看 | 帮助引导 | 备注 |
+|---|---|---|---|---|---|---|---|---|---|
+| WriteFreely | `common_WriteFreely` | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | **2026-12-22 思源 Electron v3.8.12 宿主验收（test 工作空间 / dist / 9222，PR #2141）**：入口在「通用平台」（Confluence 之后），配置页仅 5 行字段（平台首页 / 鉴权token / 发布格式 Markdown / 目标博客 / 图床 不使用·PicGo）+ 5 个 ⓘ；**Cfg ✅** 多用户 18081 验证拉取 3 个博客（选 `SYP Notes`）与单用户 18083 仅 `sypsingle`（动态实例 key `common_Writefreely-zkmwc`）均「配置已保存并验证通过」，账号「运行中/已启用」；异常路径（无效 token→auth 文案且不泄露 token、ftp/非回环 http→实例地址文案、尾斜杠→归一化成功、误填 `/api`→notFound）均符合。**Pub ✅** `POST /api/collections/{alias}/posts` 成功，多用户规范 URL `/{alias}/{slug}`、单用户 `/{slug}`（`/{alias}/{slug}` 为 404）。**Upd ✅** `POST /api/posts/{id}` 成功、原链接不变、内容更新；换目标博客不迁移；`127.0.0.1`↔`localhost` 触发 `changedInstance`（提示恢复原实例地址）。**Del ✅** `DELETE /api/posts/{id}` 204、规范 URL 404、记录清空（远端已删时服务端返回 500 → 可读失败提示 +「强制删除」兜底）。**查看 ✅** 点击「查看文章」实开上述规范 URL。**帮助引导 ✅** HelpPanel 专属 summary + 文档链接（`https://terwer.github.io/siyuan-plugin-publisher/platforms/common-writefreely`）+ FAQ 3 条、TourGuide 4/4（`token` 锚点）、动态实例 key 回落正常。**Img ❌（失败待修）**：发布含本地资源图 `assets/image-20260524140526-l4cm2n2.png` 的既有文档《这是一篇特性测试文档》到 `syp-notes`，文章 `http://127.0.0.1:18081/syp-notes/zhe-shi-pian-te-xing-ce-shi-wen-dang` 页面图片未处理（`<img src="assets/image-20260524140526-l4cm2n2.png">`），请求 `http://127.0.0.1:18081/syp-notes/assets/...` 返回 **404**；根因：账号 `common_WriteFreely` 的 `picbedService=none`（未选 PicGo），`handlePictures` 的 `None` 分支不处理图片，留下平台端不可访问的相对路径。缺陷已登记 `tasks.md` 修复 backlog（未勾选），修复后回写 Img 格 |
+
 ### Common（5）
 
 | # | 平台 | platformKey | subPlatformType | Cfg | Pub | Upd | Del | Img | 备注 |
@@ -171,6 +177,7 @@
 | 23 | Jvue | `metaweblog_Jvue` | 0（占位）→ **7** | API 地址需显式填；预览规则固定不可改；引导 8/8 | 2026-09-15 |
 | 26 | Wordpress.com | `wordpress_Wordpressdotcom` | 0（占位）→ **7** | 动态实例 key `…-20b6uc` 回落链正确；引导 8/8 | 2026-09-15 |
 | 24 | Metaweblog 通用 | `metaweblog_Metaweblog` | 0（无专属配置）→ **7** | 入口本轮登记进 `pre.ts` 后方可核验；`[data-syp-field-guide]`=7 与冻结行**顺序一致**；帮助浮层 summary + FAQ 5；引导 8/8 | 2026-09-18 |
+| — | WriteFreely | `common_WriteFreely` | 新增 → **5**（home / password / pageType / blogid / picbedService） | 2026-12-22 Electron v3.8.12 宿主：5 个 ⓘ 悬停提示均在 `.syp-panel` 内且文案与 `common-writefreely.ts` 一致；HelpPanel 专属 summary + 「查看完整帮助文档」（`https://terwer.github.io/siyuan-plugin-publisher/platforms/common-writefreely`）+ FAQ 3 条；TourGuide **4/4**（实例地址 → 访问令牌[`token` 锚点，非 `password`] → 目标博客 → 图片）；动态实例 key `common_Writefreely-zkmwc` 回落链正确 | 2026-12-22 |
 
 > **本轮（2026-09-15）说明**：上表 12 个平台原登记在 目录级兜底帮助配置（仅 `helpUrl`、零 `fields` → 配置页无任何 ⓘ），
 > 现全部拆分为独立 help 配置：新增 `src/helpConfigs/pages/platform-config/` 下 12 个文件（含 summary / fields / faq / tour），
@@ -321,3 +328,4 @@
 
 | 2026-11-27 | **#30 知乎（`custom_Zhihu`）移除「用户名」配置行与全部指引**：#1713 修复后专栏按当前登录账号（`/api/v4/me` 的 `url_token`）自动解析，配置页不再渲染用户名行；帮助 summary/fields/FAQ、`zh_CN`/`en_US` 提示、平台文档同步移除，验证时把隐藏的用户名自动回填。字段指引行数 8 → **7**，TourGuide 锚点不变（本就没有 username 步骤）。PR #2115（含 UI 前后对比截图）。 |
 | 2026-12-21 | **独立分享通道 PrivateBin 宿主验收（Electron 3.8.12 / test 工作空间 / dist / 9222；本地实例 `privatebin/nginx-fpm-alpine:2.1.1` @ `127.0.0.1:18082`）**：选项读取 ✅、加密创建 ✅、官方页面解密 ✅、独立生成新链接 ✅、手动撤销及凭据恢复 ❌、阅后即焚 ✅、帮助 🟡（文档与本地构建通过，线上链接当前 404 待部署）；字段指引 / HelpPanel / TourGuide 与 T1 小结不适用（非博客平台，T1 35 站计数不变）。**阻塞缺陷**：插件撤销发送 `DELETE /`（JSON body `pasteid`/`deletetoken`），官方实例 nginx 返回 405 Not Allowed，撤销失败（结果卡片直接撤销与「撤销之前的分享」手工凭据两条路径均失败）；实例侧标准撤销为 `GET /?pasteid=…&deletetoken=…`。缺陷记录与建议见 `.planning/2026-12-21-privatebin-revoke-405/`；按 SOP §5.3 本次不顺手改代码，待负责人决策。 |
+| 2026-12-22 | **WriteFreely（PR #2141，`common_WriteFreely`）思源 Electron v3.8.12 宿主验收：六格 5 ✅ / 1 ❌，帮助引导 ✅**。入口在「通用平台」（Confluence 之后），配置页 5 行字段（平台首页 / 鉴权token / 发布格式 Markdown / 目标博客 / 图床 不使用·PicGo）+ 5 个 ⓘ（悬停触发，弹层在面板内）；**Cfg ✅** 多用户 18081 三博客选 `SYP Notes`；单用户 18083 仅 `sypsingle`（动态实例 key `common_Writefreely-zkmwc`）；异常路径（无效 token、ftp/非回环 http、尾斜杠、`/api` 误填）均符合；**Pub/Upd/Del/查看 ✅** 多用户 `/{alias}/{slug}`、单用户 `/{slug}`（`/{alias}/{slug}` 404）、更新 `POST /api/posts/{id}` 链接不变、删除 204/404 记录清空、`changedInstance`、换目标博客不迁移；HelpPanel 专属 summary + 文档链接 + FAQ 3 条、TourGuide 4/4（`token` 锚点）、动态实例 key 回落通过。**Img ❌（失败待修）**：发布含本地资源图 `assets/image-20260524140526-l4cm2n2.png` 的既有文档《这是一篇特性测试文档》到 `syp-notes`，文章 `http://127.0.0.1:18081/syp-notes/zhe-shi-pian-te-xing-ce-shi-wen-dang` 页面 `<img src="assets/image-20260524140526-l4cm2n2.png">` 未处理，请求 `http://127.0.0.1:18081/syp-notes/assets/...` 返回 **404**；根因：`common_WriteFreely` 的 `picbedService=none`（未选 PicGo），`handlePictures` 的 `None` 分支不处理图片，留下平台端不可访问的相对路径。已在 `tasks.md` 修复 backlog 登记未勾选条目，修复后回写 Img 格；验收保留新建 WriteFreely 账号配置（`common_WriteFreely`、`common_Writefreely-zkmwc`） |

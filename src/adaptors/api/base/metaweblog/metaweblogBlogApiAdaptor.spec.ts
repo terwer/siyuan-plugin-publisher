@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it, vi } from "vitest"
-import { Post, PostStatusEnum } from "zhi-blog-api"
+import { MediaObject, Post, PostStatusEnum } from "zhi-blog-api"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { MetaweblogConfig } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { MetaweblogBlogApiAdaptor } from "~/src/adaptors/api/base/metaweblog/metaweblogBlogApiAdaptor.ts"
@@ -115,5 +115,29 @@ describe("test metaweblogBlogApiAdaptor publish flag", () => {
     expect(call).toBeTruthy()
     expect(call!.params[3].post_status).toBe(PostStatusEnum.PostStatusEnum_Draft)
     expect(call!.params[4]).toBe(false)
+  })
+})
+
+describe("test metaweblogBlogApiAdaptor newMediaObject", () => {
+  it("uploads name/type/bits and returns the platform attachment contract", async () => {
+    const { api, calls } = createAdaptor()
+    const platformUrl = "https://blog.example.com/wp-content/uploads/2026/09/remote.png"
+    ;(api as any).metaweblogCall = vi.fn(async (method: string, params: any[]) => {
+      calls.push({ method, params })
+      return { url: platformUrl, id: "77" }
+    })
+    const media = new MediaObject("remote.png", "image/png", Buffer.from([1, 2, 3]))
+
+    const attachment: any = await api.newMediaObject(media)
+
+    const call = calls.find((item) => item.method === MetaweblogConstants.METHOD_NEW_MEDIA_OBJECT)
+    expect(call).toBeTruthy()
+    // 平台上传只需要文章所属博客与媒体内容，不依赖 pageId 等文章级参数
+    expect(call!.params[3]).toEqual({
+      name: "remote.png",
+      type: "image/png",
+      bits: media.bits,
+    })
+    expect(attachment?.url ?? attachment?.link).toBe(platformUrl)
   })
 })
