@@ -11,6 +11,7 @@ import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { Utils } from "~/src/utils/utils.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { TypechoConfig } from "~/src/adaptors/api/typecho/typechoConfig.ts"
+import { applyMetaweblogCapabilities } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { safeMergeConfig } from "~/src/adaptors/api/base/configMergeUtil.ts"
 import { ObjectUtil, StrUtil } from "zhi-common"
 import { getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
@@ -70,6 +71,8 @@ export const useTypechoApi = async (key?: string, newCfg?: TypechoConfig) => {
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
+  // MetaWeblog 族能力位兜底（发布状态开启、发布时间关闭、特色图片默认关闭）
+  applyMetaweblogCapabilities(cfg)
 
   // 创建Typecho API适配器
   const blogApi = new TypechoApiAdaptor(appInstance, cfg)

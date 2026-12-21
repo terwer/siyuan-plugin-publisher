@@ -15,7 +15,7 @@ import { MethodEnum } from "~/src/models/methodEnum.ts"
 import { BlogConfig, PageEditMode, Post, PostStatusEnum } from "zhi-blog-api"
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { useAppI18n } from "~/src/ui/composables/useAppI18n.ts"
-import { DynamicConfig, getDynYamlKey, PlatformType } from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, getDynYamlKey } from "~/src/platforms/dynamicConfig.ts"
 import { useSiyuanApi } from "~/src/composables/useSiyuanApi.ts"
 import { ElMessage, ElMessageBox } from "element-plus"
 import { Delete } from "@element-plus/icons-vue"
@@ -41,6 +41,7 @@ import { usePreferenceSettingStore } from "~/src/stores/usePreferenceSettingStor
 import { buildPlatformYamlFormatObj } from "~/src/utils/platformYaml.ts"
 import { isCoverEnabled } from "~/src/utils/coverImage.ts"
 import { isYamlCoverEnabled } from "~/src/utils/yamlCover.ts"
+import { isPostStatusEnabled, isPublishTimeEnabled } from "~/src/utils/publishCapabilities.ts"
 import { markMetadataOverride } from "~/src/utils/publishMetadata.ts"
 import {
   isFeaturedImageEnabled,
@@ -386,6 +387,10 @@ const syncPost = (post: Post) => {
 // 特色图片：只有声明支持该能力的平台才展示表单与处理发布参数
 const featuredImageEnabled = computed(() => isFeaturedImageEnabled(formData.publishCfg?.cfg))
 
+// 发布状态 / 发布时间：统一由平台配置的能力位决定，未声明时保持旧行为
+const postStatusEnabled = computed(() => isPostStatusEnabled(formData.publishCfg?.cfg))
+const publishTimeEnabled = computed(() => isPublishTimeEnabled(formData.publishCfg?.cfg))
+
 const syncFeaturedImage = (url: string) => {
   const featuredPost = formData.mergedPost as FeaturedImagePost
   featuredPost.featuredImage = url
@@ -635,20 +640,14 @@ onMounted(async () => {
 
                   <!-- 发布状态 -->
                   <publish-status
-                    v-if="
-                      formData.publishCfg.dynCfg.platformType === PlatformType.Metaweblog ||
-                      formData.publishCfg.dynCfg.platformType === PlatformType.Wordpress
-                    "
+                    v-if="postStatusEnabled"
                     v-model="formData.mergedPost"
                     @emitSyncPublishStatus="syncPublishStatus"
                   />
 
                   <!-- 发布时间 -->
                   <publish-time
-                    v-if="
-                      formData.publishCfg.dynCfg.platformType !== PlatformType.Metaweblog &&
-                      formData.publishCfg.dynCfg.platformType !== PlatformType.Wordpress
-                    "
+                    v-if="publishTimeEnabled"
                     v-model="formData.mergedPost"
                     @emitSyncPublishTime="syncPublishTime"
                   />

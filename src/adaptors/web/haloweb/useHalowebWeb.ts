@@ -18,7 +18,7 @@ import { DYNAMIC_CONFIG_KEY, SHARED_PROXY_MIDDLEWARE } from "~/src/utils/constan
 import { DynamicJsonCfg, getDynCfgByKey, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
 import { PRE_CONSTANTS } from "~/src/platforms/PreConstants.ts"
 import { ISypConfig } from "~/syp.config"
-import { CategoryTypeEnum, PicbedServiceTypeEnum } from "zhi-blog-api"
+import { CategoryTypeEnum, CoverMode, PicbedServiceTypeEnum } from "zhi-blog-api"
 import { resolveWebCookieAuthOrigin, resolveWebCookieUrl } from "~/src/composables/webCookieAuthUrl.ts"
 
 const getHaloDynCfg = (setting: ISypConfig) => {
@@ -85,6 +85,10 @@ const useHalowebWeb = async (key?: string, newCfg?: HalowebConfig) => {
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
   cfg.logoutUrl = resolveWebCookieUrl("/logout", cfg.home, cfg.apiUrl)
+  // 封面能力位：Halo 原生支持题头图与自定义封面；旧存储里可能残留 false，运行时强制纠正
+  cfg.featuredImageEnabled = true
+  cfg.coverEnabled = true
+  cfg.coverMode = CoverMode.Url
   const webApi = new HalowebWebAdaptor(appInstance, cfg)
 
   return {

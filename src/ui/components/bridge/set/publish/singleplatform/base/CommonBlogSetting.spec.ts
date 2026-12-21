@@ -8,6 +8,7 @@
  */
 
 import { flushPromises, mount } from "@vue/test-utils"
+import { defineComponent, h } from "vue"
 import { createI18n } from "vue-i18n"
 import { describe, expect, it, vi } from "vitest"
 import { PasswordType } from "zhi-blog-api"
@@ -303,5 +304,138 @@ describe("CommonBlogSetting Cookie field", () => {
     await flushPromises()
 
     expect(wrapper.find("textarea.textarea-stub").exists()).toBe(false)
+  })
+})
+
+describe("CommonBlogSetting reactive cfg bindings", () => {
+  it("updates capability-driven fields immediately when formData.cfg changes", async () => {
+    mockGetSetting.mockResolvedValue({})
+    mockUpdateSetting.mockResolvedValue(undefined)
+
+    const AbilityToggler = defineComponent({
+      props: {
+        cfg: {
+          type: Object,
+          required: true,
+        },
+      },
+      setup(props) {
+        const enable = () => {
+          const cfg = props.cfg as Record<string, any>
+          cfg.knowledgeSpaceEnabled = true
+          cfg.knowledgeSpaceTitle = "我的知识库"
+          cfg.allowPreviewUrlChange = true
+          cfg.isCorsProxy = true
+          cfg.homeEnabled = false
+          cfg.usernameEnabled = true
+        }
+        return () => h("button", { class: "enable-abilities", type: "button", onClick: enable }, "enable")
+      },
+    })
+
+    const wrapper = mount(CommonBlogSetting, {
+      props: {
+        apiType: "custom_Yuqueweb",
+        cfg: {
+          homeEnabled: true,
+          apiUrlEnabled: true,
+          usernameEnabled: false,
+          passwordType: PasswordType.PasswordType_Cookie,
+          password: "",
+          placeholder: {
+            homePlaceholder: "home-ph",
+            usernamePlaceholder: "user-ph",
+            passwordPlaceholder: "pass-ph",
+            previewUrlPlaceholder: "preview-ph",
+          },
+          previewUrlEnabled: true,
+          allowPreviewUrlChange: false,
+          knowledgeSpaceEnabled: false,
+          cateSearchEnabled: false,
+          isCorsProxy: false,
+          picgoPicbedSupported: false,
+          bundledPicbedSupported: false,
+          apiStatus: false,
+        },
+      },
+      slots: {
+        main: (slotProps: any) => h(AbilityToggler, { cfg: slotProps.cfg }),
+      },
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: "zh_CN",
+            messages: {
+              zh_CN: zhCN,
+            },
+          }),
+        ],
+        stubs: {
+          "el-skeleton": { template: "<div class='skeleton-stub' />" },
+          "el-form": { template: "<form><slot /></form>" },
+          "el-form-item": {
+            props: ["label"],
+            template: "<div class='form-item' :data-label='label'><slot /></div>",
+          },
+          "el-input": {
+            props: ["modelValue", "placeholder", "type", "rows", "disabled"],
+            emits: ["update:modelValue"],
+            template: `
+              <textarea
+                v-if="type === 'textarea'"
+                class="input-stub textarea-stub"
+                :disabled="disabled"
+                :placeholder="placeholder"
+                :rows="rows"
+                :value="modelValue"
+                @input="$emit('update:modelValue', $event.target.value)"
+              />
+              <input
+                v-else
+                class="input-stub"
+                :disabled="disabled"
+                :placeholder="placeholder"
+                :value="modelValue"
+                @input="$emit('update:modelValue', $event.target.value)"
+              />
+            `,
+          },
+          "el-alert": {
+            props: ["title", "type"],
+            template: '<div class="alert-stub" :data-type="type">{{ title }}</div>',
+          },
+          "el-radio-group": { template: "<div><slot /></div>" },
+          "el-radio": { template: "<label><slot /></label>" },
+          "el-select": { template: "<select><slot /></select>" },
+          "el-option": { template: "<option />" },
+          "el-button": { template: "<button type='button'><slot /></button>" },
+        },
+      },
+    })
+
+    await flushPromises()
+
+    // 初始状态：由 props.cfg 初始化到 formData.cfg
+    expect(wrapper.find("input[placeholder='home-ph']").exists()).toBe(true)
+    expect(wrapper.find("input[placeholder='user-ph']").exists()).toBe(false)
+    expect(wrapper.find("input[placeholder='preview-ph']").attributes("disabled")).toBeDefined()
+    expect(wrapper.find("select").exists()).toBe(false)
+    expect(wrapper.find("[data-label='我的知识库']").exists()).toBe(false)
+    expect(wrapper.find("[data-label='跨域代理地址']").exists()).toBe(false)
+
+    // 通过插槽拿到的是响应式 formData.cfg
+    await wrapper.find(".enable-abilities").trigger("click")
+    await flushPromises()
+
+    expect(wrapper.find("input[placeholder='home-ph']").exists()).toBe(false)
+    expect(wrapper.find("input[placeholder='user-ph']").exists()).toBe(true)
+    expect(wrapper.find("input[placeholder='preview-ph']").attributes("disabled")).toBeUndefined()
+    expect(wrapper.find("select").exists()).toBe(true)
+    expect(wrapper.find("[data-label='我的知识库']").exists()).toBe(true)
+    expect(wrapper.find("[data-label='跨域代理地址']").exists()).toBe(true)
+    expect(wrapper.text()).toContain(
+      zhCN["knowledgeSpaceEnabled.Tips"].replace(/\[knowledge-space-title\]/g, "我的知识库")
+    )
   })
 })

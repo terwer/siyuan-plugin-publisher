@@ -8,7 +8,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { PicbedServiceTypeEnum } from "zhi-blog-api"
+import { CoverMode, PicbedServiceTypeEnum } from "zhi-blog-api"
+import { HalowebConfig } from "~/src/adaptors/web/haloweb/HalowebConfig.ts"
 import { useHalowebWeb } from "~/src/adaptors/web/haloweb/useHalowebWeb.ts"
 import { AuthMode, PlatformType, setDynamicJsonCfg, SubPlatformType, type DynamicConfig } from "~/src/platforms/dynamicConfig.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
@@ -105,5 +106,34 @@ describe("useHalowebWeb", () => {
     expect(cfg.home).toBe("https://halo.changed.example")
     expect(cfg.apiUrl).toBe("https://halo.changed.example")
     expect(cfg.logoutUrl).toBe("https://halo.changed.example/logout")
+  })
+
+  it("corrects legacy stored cover capability flags to enabled with URL cover mode", async () => {
+    const dynCfg = createDynCfg()
+    mockGetSetting.mockResolvedValue({
+      [DYNAMIC_CONFIG_KEY]: setDynamicJsonCfg([dynCfg]),
+      [dynCfg.platformKey]: JSON.stringify({
+        home: "https://halo.example.com",
+        apiUrl: "https://halo.example.com",
+        featuredImageEnabled: false,
+        coverEnabled: false,
+        coverMode: CoverMode.Upload,
+      }),
+    })
+
+    const { cfg } = await useHalowebWeb(dynCfg.platformKey)
+
+    expect(cfg.featuredImageEnabled).toBe(true)
+    expect(cfg.coverEnabled).toBe(true)
+    expect(cfg.coverMode).toBe(CoverMode.Url)
+    expect(mockHalowebWebAdaptor).toHaveBeenCalledWith(expect.any(Object), cfg)
+  })
+
+  it("keeps HalowebConfig defaults", () => {
+    const defaults = new HalowebConfig("https://halo.example.com")
+
+    expect(defaults.featuredImageEnabled).toBe(true)
+    expect(defaults.coverEnabled).toBe(true)
+    expect(defaults.coverMode).toBe(CoverMode.Url)
   })
 })

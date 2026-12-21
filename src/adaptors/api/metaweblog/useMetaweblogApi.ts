@@ -11,7 +11,10 @@ import { CategoryTypeEnum } from "zhi-blog-api"
 import { ObjectUtil, StrUtil } from "zhi-common"
 import { safeMergeConfig } from "~/src/adaptors/api/base/configMergeUtil.ts"
 import { MetaweblogBlogApiAdaptor } from "~/src/adaptors/api/base/metaweblog/metaweblogBlogApiAdaptor.ts"
-import { MetaweblogConfig } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
+import {
+  applyMetaweblogCapabilities,
+  MetaweblogConfig,
+} from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
@@ -70,6 +73,8 @@ export const useMetaweblogApi = async (key?: string, newCfg?: MetaweblogConfig) 
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
+  // MetaWeblog 族能力位兜底（发布状态开启、发布时间关闭、特色图片默认关闭）
+  applyMetaweblogCapabilities(cfg)
 
   // 创建Metaweblog API适配器
   const blogApi = new MetaweblogBlogApiAdaptor(appInstance, cfg)
