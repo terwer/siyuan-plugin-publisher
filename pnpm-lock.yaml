@@ -93,8 +93,8 @@ importers:
         specifier: 4.0.3
         version: 4.0.3
       zhi-blog-api:
-        specifier: ^1.87.0
-        version: 1.87.0(typescript@5.9.3)
+        specifier: ^1.88.0
+        version: 1.88.0(typescript@5.9.3)
       zhi-common:
         specifier: ^1.40.0
         version: 1.40.0(typescript@5.9.3)
@@ -114,8 +114,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.0
       zhi-siyuan-api:
-        specifier: ^2.42.0
-        version: 2.42.0(typescript@5.9.3)
+        specifier: ^2.42.1
+        version: 2.42.1(typescript@5.9.3)
       zhi-siyuan-picgo:
         specifier: ^3.4.0
         version: 3.4.0(typescript@5.9.3)
@@ -4928,8 +4928,8 @@ packages:
     resolution: {integrity: sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ==}
     engines: {node: '>=12.20'}
 
-  zhi-blog-api@1.87.0:
-    resolution: {integrity: sha512-UceW9sheAbmH5aC9OD0KkgoTYHrT1iFLWHd7voblei3ljltKfaeyXkx1dQ6C8szKxqHcNVd6HircES+RuL3iFw==}
+  zhi-blog-api@1.88.0:
+    resolution: {integrity: sha512-N9vJN+zDTF+nKkjI8Y15zlu6xwkv5l8Tc1RDl5L0+eMWzwzdQZwOTRKWiYpGZPU57EUCl+ZBaEbER7mX4SMBjw==}
 
   zhi-common@1.40.0:
     resolution: {integrity: sha512-H6Bc5JxoJuLC2BVZXEDwd5XHnMtyLDEZB6hPoNj95VPn4v7XqPWQxutms4QpJdx7mL1v3jqceAC6TAcC8QlBWQ==}
@@ -4952,8 +4952,8 @@ packages:
   zhi-lib-base@0.14.0:
     resolution: {integrity: sha512-SbDG4AnxxGsLSx2ypcuPsRXzWtkb4SBRaVaaoOGTVTKZdzxLpxoA3+se0a3ds3kJSm9llwluK52PMG7wN73F5A==}
 
-  zhi-siyuan-api@2.42.0:
-    resolution: {integrity: sha512-jscathc8xNUrVNTL0nHwPqaKAzzGSs7y1BBeXCXd1CfOQCIDGd0+uqO4836G9Zux8znS682hIo14CBhiiWleGg==}
+  zhi-siyuan-api@2.42.1:
+    resolution: {integrity: sha512-nN+PNX+iPdLo9hvEsl7UfWvxoDJPY/NWoscJrkr0wVr+gd5PAEqm8oNsGpJ2s31MZWRxNvufPlpaZp9308iYvA==}
 
   zhi-siyuan-picgo@3.4.0:
     resolution: {integrity: sha512-c8E/gGV1ihMlca9VDCyLEluiooh/D031osko6+sn3xQRb8DZSZtUeHQ3LCe2afe8hMbBTrV8ZbSZt+pJx+sMgw==}
@@ -10074,7 +10074,7 @@ snapshots:
 
   yocto-queue@1.2.2: {}
 
-  zhi-blog-api@1.87.0(typescript@5.9.3):
+  zhi-blog-api@1.88.0(typescript@5.9.3):
     dependencies:
       zhi-common: 1.40.0(typescript@5.9.3)
       zhi-lib-base: 0.14.0
@@ -10121,9 +10121,9 @@ snapshots:
 
   zhi-lib-base@0.14.0: {}
 
-  zhi-siyuan-api@2.42.0(typescript@5.9.3):
+  zhi-siyuan-api@2.42.1(typescript@5.9.3):
     dependencies:
-      zhi-blog-api: 1.87.0(typescript@5.9.3)
+      zhi-blog-api: 1.88.0(typescript@5.9.3)
       zhi-common: 1.40.0(typescript@5.9.3)
       zhi-lib-base: 0.14.0
     transitivePeerDependencies:
@@ -10137,7 +10137,7 @@ snapshots:
       zhi-common: 1.40.0(typescript@5.9.3)
       zhi-device: 2.17.0
       zhi-lib-base: 0.12.0
-      zhi-siyuan-api: 2.42.0(typescript@5.9.3)
+      zhi-siyuan-api: 2.42.1(typescript@5.9.3)
     transitivePeerDependencies:
       - debug
       - supports-color
