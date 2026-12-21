@@ -19,6 +19,17 @@ import PluginFetchUtil from "~/src/utils/PluginFetchUtil.ts"
 import HostSessionFetchUtil from "~/src/utils/HostSessionFetchUtil.ts"
 import { executeXmlrpcTransport, resolveXmlrpcTransport } from "~/src/utils/xmlrpcTransport.ts"
 import { decodeProxyResponseBody } from "~/src/utils/proxyResponseBody.ts"
+import {
+  getResponseHeaderValue,
+  mergeResponseHeaders,
+  normalizeResponseHeaders,
+} from "~/src/utils/responseHeaders.ts"
+
+interface ProxyFetchResponse {
+  data: any
+  status?: number
+  headers: Record<string, string>
+}
 
 /**
  * 用于处理代理请求的自定义 hook
@@ -115,6 +126,62 @@ const useProxy = (
    * @param payloadEncoding - 请求体的编码方式，默认为 text
    * @param responseEncoding - 响应体的编码方式，默认为 text
    */
+  const proxyFetchWithResponse = async (
+    url: string,
+    headers: any[] = [],
+    params: any = undefined,
+    method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH" = "GET",
+    contentType: string = "application/json",
+    forceProxy: boolean = false,
+    payloadEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text",
+    responseEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text"
+  ): Promise<ProxyFetchResponse> => {
+    if (isUseSiyuanProxy || (!isUseSiyuanProxy && forceProxy)) {
+      return await siyuanProxyFetchResult(
+        url,
+        headers,
+        params,
+        method,
+        contentType,
+        payloadEncoding,
+        responseEncoding
+      )
+    } else {
+      const header = headers.length > 0 ? headers[0] : {}
+      const fetchHeaders: Record<string, string> = {}
+      for (const [k, v] of Object.entries(header)) {
+        // 只保留一个规范的 Content-Type，避免重复头导致服务端无法解析 body
+        if (v != null && k.toLowerCase() !== "content-type") {
+          fetchHeaders[k] = String(v)
+        }
+      }
+      fetchHeaders["Content-Type"] = contentType
+      const fetchOptions = {
+        method: method,
+        headers: fetchHeaders,
+        body: params,
+      }
+      const res = await commonFetchClient.fetchCall(url, fetchOptions, forceProxy)
+      return { data: res, headers: {} }
+    }
+  }
+
   const proxyFetch = async (
     url: string,
     headers: any[] = [],
@@ -141,26 +208,17 @@ const useProxy = (
       | "base32-hex"
       | "hex" = "text"
   ) => {
-    if (isUseSiyuanProxy || (!isUseSiyuanProxy && forceProxy)) {
-      return await siyuanProxyFetch(url, headers, params, method, contentType, payloadEncoding, responseEncoding)
-    } else {
-      const header = headers.length > 0 ? headers[0] : {}
-      const fetchHeaders: Record<string, string> = {}
-      for (const [k, v] of Object.entries(header)) {
-        // 只保留一个规范的 Content-Type，避免重复头导致服务端无法解析 body
-        if (v != null && k.toLowerCase() !== "content-type") {
-          fetchHeaders[k] = String(v)
-        }
-      }
-      fetchHeaders["Content-Type"] = contentType
-      const fetchOptions = {
-        method: method,
-        headers: fetchHeaders,
-        body: params,
-      }
-      const res = await commonFetchClient.fetchCall(url, fetchOptions, forceProxy)
-      return res
-    }
+    const result = await proxyFetchWithResponse(
+      url,
+      headers,
+      params,
+      method,
+      contentType,
+      forceProxy,
+      payloadEncoding,
+      responseEncoding
+    )
+    return result.data
   }
 
   /**
@@ -212,12 +270,12 @@ const useProxy = (
    * @param params 表单数据，默认为undefined，支持 ReadableStream、Blob | BufferSource | FormData | URLSearchParams | string
    * @param method 请求方法，默认为GET
    */
-  const corsFetch = async (
+  const corsFetchWithResponse = async (
     url: string,
     headers: any[] = [],
     params: BodyInit = undefined,
     method: "GET" | "POST" | "PUT" | "DELETE" = "GET"
-  ) => {
+  ): Promise<ProxyFetchResponse> => {
     // 如果corsProxyUrl结尾有/，则直接使用，否则在url前加上/
     const apiUrl = `${corsProxyUrl.endsWith("/") ? corsProxyUrl : corsProxyUrl + "/"}${url}`
     const header = headers.length > 0 ? headers[0] : {}
@@ -245,7 +303,7 @@ const useProxy = (
 
     // 处理返回 header
     const corsRespHeaders = {} as any
-    const respHeaderObj = JsonUtil.safeParse<any>(res.headers.get("cors-received-headers"), {})
+    const respHeaderObj = JsonUtil.safeParse<any>(getResponseHeaderValue(res.headers, "cors-received-headers"), {})
     for (const [resp_key, resp_value] of Object.entries(respHeaderObj)) {
       if (resp_key === "cors-received-headers") {
         const corsRecv = respHeaderObj["cors-received-headers"]
@@ -263,7 +321,27 @@ const useProxy = (
     const resJson = JsonUtil.safeParse<any>(resText, {})
     resJson["cors-received-headers"] = JSON.stringify(corsRespHeaders)
 
-    return resJson
+    // 同时透出常规响应头与代理回传头；data 中的 cors-received-headers 字段保持原样
+    const status = Number(res.status)
+    const responseHeaders = mergeResponseHeaders(
+      normalizeResponseHeaders(res.headers),
+      normalizeResponseHeaders(corsRespHeaders)
+    )
+    return {
+      data: resJson,
+      status: Number.isFinite(status) ? status : undefined,
+      headers: responseHeaders,
+    }
+  }
+
+  const corsFetch = async (
+    url: string,
+    headers: any[] = [],
+    params: BodyInit = undefined,
+    method: "GET" | "POST" | "PUT" | "DELETE" = "GET"
+  ) => {
+    const result = await corsFetchWithResponse(url, headers, params, method)
+    return result.data
   }
 
   // ===================================================================================================================
@@ -279,7 +357,7 @@ const useProxy = (
    * @param payloadEncoding - 请求体的编码方式，默认为 text
    * @param responseEncoding - 响应体的编码方式，默认为 text
    */
-  const siyuanProxyFetch = async (
+  const siyuanProxyFetchResult = async (
     url: string,
     headers: any[] = [],
     params: any = undefined,
@@ -303,8 +381,8 @@ const useProxy = (
       | "base32-std"
       | "base32-hex"
       | "hex" = "text"
-  ) => {
-    let body = params
+  ): Promise<ProxyFetchResponse> => {
+    const body = params
     const reqUrl = `${apiUrl}${url}`
     const header = headers.length > 0 ? headers[0] : {}
 
@@ -316,13 +394,16 @@ const useProxy = (
     let payloadBuf = new ArrayBuffer(0)
     // GET or HEAD cannot have request body
     if (method !== "GET") {
-      const myRequest = new Request("", { method: method, body: body })
+      // 使用有效基础 URL 构造 Request（仅用于序列化 body，不会发出请求）：空 URL 在
+      // Node/Electron 的 Request 实现下会触发 ERR_INVALID_URL，并使 FormData 的 boundary 推导失效。
+      const myRequest = new Request("http://localhost/", { method: method, body: body })
       payloadBuf = await myRequest.arrayBuffer()
 
       // contentType 需要自动设置
-      const myContentType = myRequest.headers.get("Content-Type") ?? contentType
+      const requestContentType = getResponseHeaderValue(myRequest.headers, "Content-Type")
+      const myContentType = requestContentType ?? contentType
       if (myContentType.includes("multipart/form-data")) {
-        proxyContentType = myRequest.headers.get("Content-Type")
+        proxyContentType = requestContentType ?? proxyContentType
       }
     }
     // encode
@@ -353,6 +434,7 @@ const useProxy = (
 
     const proxyStatus = Number(fetchResult?.status ?? fetchResult?.StatusCode)
     const proxyBodyRaw = fetchResult?.body ?? fetchResult?.Body
+    const responseHeaders = normalizeResponseHeaders(fetchResult?.headers ?? fetchResult?.Headers)
 
     if (!(proxyStatus >= 200 && proxyStatus < 300)) {
       // 读取二进制（如图片）时 responseEncoding=base64，错误体同样是 base64 编码，
@@ -380,23 +462,73 @@ const useProxy = (
 
     // 通用 forwardProxy 出口：保持历史返回形态，避免影响 JSON/表单/base64 等 apiFetch 调用方。
     // XML-RPC 响应规范化仅在 proxyXmlrpc 入口调用 normalizeXmlrpcResponseText。
+    let data: any
     if (responseEncoding === "text") {
       if (contentType === "application/json") {
-        const resJson = JsonUtil.safeParse<any>(proxyBodyRaw, {} as any)
-        return resJson
+        data = JsonUtil.safeParse<any>(proxyBodyRaw, {} as any)
       } else if (contentType === "text/html") {
-        return proxyBodyRaw
+        data = proxyBodyRaw
       } else if (contentType === "text/xml") {
-        return proxyBodyRaw
+        data = proxyBodyRaw
       } else {
-        return fetchResult
+        data = fetchResult
       }
     } else {
-      return fetchResult
+      data = fetchResult
+    }
+
+    return {
+      data,
+      status: proxyStatus,
+      headers: responseHeaders,
     }
   }
 
-  return { isUseSiyuanProxy, proxyFetch, proxyXmlrpc, corsFetch }
+  const siyuanProxyFetch = async (
+    url: string,
+    headers: any[] = [],
+    params: any = undefined,
+    method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH" = "GET",
+    contentType: string = "application/json",
+    payloadEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text",
+    responseEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text"
+  ) => {
+    const result = await siyuanProxyFetchResult(
+      url,
+      headers,
+      params,
+      method,
+      contentType,
+      payloadEncoding,
+      responseEncoding
+    )
+    return result.data
+  }
+
+  return {
+    isUseSiyuanProxy,
+    proxyFetch,
+    proxyFetchWithResponse,
+    proxyXmlrpc,
+    corsFetch,
+    corsFetchWithResponse,
+  }
 }
 
 export { useProxy }

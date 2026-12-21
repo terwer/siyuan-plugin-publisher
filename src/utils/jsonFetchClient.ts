@@ -20,6 +20,25 @@ import type {
 } from "~/src/utils/publishTransport/jsonTypes.ts"
 import type { PublishTransportDiagnostic } from "~/src/utils/publishTransport/types.ts"
 import type { ILogger } from "~/src/utils/appLogger.ts"
+import {
+  extractCorsReceivedHeaders,
+  mergeResponseHeaders,
+  normalizeResponseHeaders,
+  type ResponseHeaderMap,
+} from "~/src/utils/responseHeaders.ts"
+
+interface JsonFetchTransportPayload {
+  data: any
+  status?: number
+  headers?: unknown
+}
+
+interface JsonFetchResponse {
+  data: any
+  status?: number
+  headers: ResponseHeaderMap
+  transport: JsonFetchTransport
+}
 
 interface JsonFetchClientDeps {
   appInstance: PublisherAppInstance
@@ -41,6 +60,24 @@ interface JsonFetchClientDeps {
     params: any,
     method: JsonFetchMethod
   ) => Promise<unknown>
+  /** 透出响应元数据的 forwardProxy 通道（可选，未提供时回退旧通道且响应头为空） */
+  siyuanForwardProxyFetchWithResponse?: (
+    url: string,
+    headers: any[],
+    params: any,
+    method: JsonFetchMethod,
+    contentType: string,
+    forceProxy: boolean,
+    payloadEncoding: JsonPayloadEncoding,
+    responseEncoding: JsonResponseEncoding
+  ) => Promise<JsonFetchTransportPayload>
+  /** 透出响应元数据的 middleware 通道（可选，未提供时回退旧通道并从数据解析 cors-received-headers） */
+  middlewareFetchWithResponse?: (
+    url: string,
+    headers: any[],
+    params: any,
+    method: JsonFetchMethod
+  ) => Promise<JsonFetchTransportPayload>
   /** CORS 受限平台要求强制走新 CORS 代理 */
   isCorsProxy?: boolean
   logger?: ILogger
@@ -191,7 +228,7 @@ async function runPluginJsonFetch(
   deps: JsonFetchClientDeps,
   request: JsonFetchRequest,
   diagnostic?: PublishTransportDiagnostic
-): Promise<unknown> {
+): Promise<JsonFetchTransportPayload> {
   const {
     url,
     headers,
@@ -210,6 +247,7 @@ async function runPluginJsonFetch(
   })
   const status = Number(res.status)
   const responseContentType = getResponseContentType(res)
+  const responseHeaders = normalizeResponseHeaders(res.headers)
   const arrayBuffer = await res.arrayBuffer()
   const buf = Buffer.from(arrayBuffer)
   const bodyText = buf.toString("utf8")
@@ -227,20 +265,39 @@ async function runPluginJsonFetch(
 
   if (responseEncoding !== "text") {
     return {
-      body: encodeBufferAsResponseBody(buf, responseEncoding),
+      data: {
+        body: encodeBufferAsResponseBody(buf, responseEncoding),
+        status,
+        contentType: responseContentType,
+      },
       status,
-      contentType: responseContentType,
+      headers: responseHeaders,
     }
   }
 
-  return parsePluginTextResponse(bodyText, responseContentType)
+  return {
+    data: parsePluginTextResponse(bodyText, responseContentType),
+    status,
+    headers: responseHeaders,
+  }
+}
+
+function normalizeTransportHeaders(payload: JsonFetchTransportPayload): ResponseHeaderMap {
+  return mergeResponseHeaders(
+    extractCorsReceivedHeaders(payload.data),
+    normalizeResponseHeaders(payload.headers)
+  )
+}
+
+function normalizeTransportStatus(status: unknown): number | undefined {
+  return typeof status === "number" && Number.isFinite(status) ? status : undefined
 }
 
 async function runJsonFetchTransport(
   transport: JsonFetchTransport,
   deps: JsonFetchClientDeps,
   request: JsonFetchRequest
-): Promise<unknown> {
+): Promise<JsonFetchResponse> {
   const {
     url,
     headers,
@@ -253,7 +310,7 @@ async function runJsonFetchTransport(
     diagnostic,
   } = request
   const { attachDiagnosticError } = deps
-  const run = async (): Promise<unknown> => {
+  const run = async (): Promise<JsonFetchResponse> => {
     switch (transport) {
       case "plugin-node-fetch": {
         if (diagnostic) {
@@ -261,7 +318,13 @@ async function runJsonFetchTransport(
           diagnostic.transport = "plugin-node-fetch"
           diagnostic.url = url
         }
-        return await runPluginJsonFetch(deps, request, diagnostic)
+        const payload = await runPluginJsonFetch(deps, request, diagnostic)
+        return {
+          data: payload.data,
+          status: normalizeTransportStatus(payload.status),
+          headers: normalizeTransportHeaders(payload),
+          transport,
+        }
       }
       case "siyuan-forward-proxy": {
         if (diagnostic) {
@@ -269,16 +332,35 @@ async function runJsonFetchTransport(
           diagnostic.transport = "siyuan-forward-proxy"
           diagnostic.url = url
         }
-        return await deps.siyuanForwardProxyFetch(
-          url,
-          headers,
-          params,
-          method,
-          contentType,
-          forceProxy,
-          payloadEncoding,
-          responseEncoding
-        )
+        const payload: JsonFetchTransportPayload = deps.siyuanForwardProxyFetchWithResponse
+          ? await deps.siyuanForwardProxyFetchWithResponse(
+              url,
+              headers,
+              params,
+              method,
+              contentType,
+              forceProxy,
+              payloadEncoding,
+              responseEncoding
+            )
+          : {
+              data: await deps.siyuanForwardProxyFetch(
+                url,
+                headers,
+                params,
+                method,
+                contentType,
+                forceProxy,
+                payloadEncoding,
+                responseEncoding
+              ),
+            }
+        return {
+          data: payload.data,
+          status: normalizeTransportStatus(payload.status),
+          headers: normalizeTransportHeaders(payload),
+          transport,
+        }
       }
       case "middleware-fetch": {
         if (diagnostic) {
@@ -286,7 +368,15 @@ async function runJsonFetchTransport(
           diagnostic.transport = "middleware-fetch"
           diagnostic.url = url
         }
-        return await deps.middlewareFetch(url, headers, params, method)
+        const payload: JsonFetchTransportPayload = deps.middlewareFetchWithResponse
+          ? await deps.middlewareFetchWithResponse(url, headers, params, method)
+          : { data: await deps.middlewareFetch(url, headers, params, method) }
+        return {
+          data: payload.data,
+          status: normalizeTransportStatus(payload.status),
+          headers: normalizeTransportHeaders(payload),
+          transport,
+        }
       }
     }
   }
@@ -303,11 +393,16 @@ async function runJsonFetchTransport(
  * JSON/API 发布请求唯一对外入口：基类只应使用 `createJsonFetchClient(...).fetch(...)`。
  */
 function createJsonFetchClient(deps: JsonFetchClientDeps) {
+  const fetchWithResponse = async (request: JsonFetchRequest): Promise<JsonFetchResponse> => {
+    const transport = resolveJsonFetchTransport(deps, request)
+    return await runJsonFetchTransport(transport, deps, request)
+  }
   return {
     async fetch(request: JsonFetchRequest): Promise<any> {
-      const transport = resolveJsonFetchTransport(deps, request)
-      return await runJsonFetchTransport(transport, deps, request)
+      const result = await fetchWithResponse(request)
+      return result.data
     },
+    fetchWithResponse,
   }
 }
 
@@ -321,5 +416,5 @@ const jsonFetchTransportTestExports = {
   isBodyInit,
 }
 
-export type { JsonFetchClientDeps }
+export type { JsonFetchClientDeps, JsonFetchResponse, JsonFetchTransportPayload }
 export { createJsonFetchClient, jsonFetchTransportTestExports }
