@@ -171,6 +171,19 @@ export const pre = {
       isAuth: false,
       isSys: false,
     },
+    {
+      platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_PrivateBin,
+      platformKey: "common_Privatebin",
+      platformName: "PrivateBin",
+      platformIcon: svgIcons.iconPrivateBin,
+      i18n: { description: "setting.platform.common.privatebin.desc" },
+      authMode: AuthMode.API,
+      isEnabled: false,
+      isAuth: false,
+      isSys: false,
+      shareOnly: true,
+    },
   ],
   githubCfg: <DynamicConfig[]>[
     {

@@ -13,7 +13,7 @@ import {
   resolvePostidKey,
   usePublishRecords,
 } from "~/src/composables/usePublishRecords.ts"
-import { DynamicConfig, getDynPostidKey, getDynYamlKey } from "~/src/platforms/dynamicConfig.ts"
+import { DynamicConfig, getDynPostidKey, getDynYamlKey, SubPlatformType } from "~/src/platforms/dynamicConfig.ts"
 
 const mockGetPublishCfg = vi.hoisted(() => vi.fn())
 const mockUpdateSetting = vi.hoisted(() => vi.fn())
@@ -69,6 +69,15 @@ describe("collectPublishedRecords", () => {
     ])
     expect(overview.records).toHaveLength(0)
     expect(overview.candidates).toHaveLength(0)
+  })
+
+  it("跳过 PrivateBin 分享专用平台，不进入发布记录与候选", () => {
+    const overview = collectPublishedRecords({ "doc-1": {} }, "doc-1", [
+      platform("common_Privatebin", "PrivateBin", { subPlatformType: SubPlatformType.Common_PrivateBin }),
+      platform("custom_Zhihu", "知乎"),
+    ])
+    expect(overview.records).toHaveLength(0)
+    expect(overview.candidates.map((item) => item.platformKey)).toEqual(["custom_Zhihu"])
   })
 })
 

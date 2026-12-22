@@ -1,6 +1,7 @@
 import type { Component } from "vue"
 import WriteFreelySetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/WriteFreelySetting.vue"
 import ConfluenceSetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/ConfluenceSetting.vue"
+import PrivateBinSetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/PrivateBinSetting.vue"
 import HaloSetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/HaloSetting.vue"
 import NotionSetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/NotionSetting.vue"
 import TelegraphSetting from "~/src/ui/components/bridge/set/publish/singleplatform/commonblog/TelegraphSetting.vue"
@@ -43,6 +44,7 @@ const BRIDGE_COMPONENTS: Partial<Record<SubPlatformType, Component>> = {
   [SubPlatformType.Common_Halo]: HaloSetting,
   [SubPlatformType.Common_Telegraph]: TelegraphSetting,
   [SubPlatformType.Common_Confluence]: ConfluenceSetting,
+  [SubPlatformType.Common_PrivateBin]: PrivateBinSetting,
   [SubPlatformType.Common_WriteFreely]: WriteFreelySetting,
 
   [SubPlatformType.Github_Hexo]: HexoSetting,

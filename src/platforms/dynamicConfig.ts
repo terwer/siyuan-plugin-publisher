@@ -116,6 +116,17 @@ export class DynamicConfig {
    */
   extraScript?: string
 
+  /**
+   * 仅分享能力声明：为 true 时该平台只用于「加密分享」等分享流程，
+   * 不进入快速发布平台卡片、详细/批量发布、文章管理、发布记录与图床平台偏好等发布链路。
+   *
+   * 在平台预置定义（如 `src/platforms/pre.ts`）上声明；运行时由
+   * `src/platforms/platformCapabilities.ts` 统一解析，新增仅分享平台只需声明该能力。
+   *
+   * @since 1.41.1+
+   */
+  shareOnly?: boolean
+
   constructor(
     platformType: PlatformType,
     platformKey: string,
@@ -211,6 +222,7 @@ export enum SubPlatformType {
   Common_Telegraph = "Telegraph",
   Common_Confluence = "Confluence",
   Common_WriteFreely = "WriteFreely",
+  Common_PrivateBin = "Privatebin",
 
   // Github 子平台
   Github_Hexo = "Hexo",
@@ -304,6 +316,7 @@ export function getSubtypeList(ptype: PlatformType): SubPlatformType[] {
       subtypeList.push(SubPlatformType.Common_Telegraph)
       subtypeList.push(SubPlatformType.Common_Confluence)
       subtypeList.push(SubPlatformType.Common_WriteFreely)
+      subtypeList.push(SubPlatformType.Common_PrivateBin)
       break
     case PlatformType.Github:
       subtypeList.push(SubPlatformType.Github_Hexo)
