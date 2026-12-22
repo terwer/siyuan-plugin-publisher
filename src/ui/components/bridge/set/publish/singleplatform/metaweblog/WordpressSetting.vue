@@ -52,11 +52,8 @@ const applyApiModeState = (cfg: WordpressConfig, mode: WordpressApiMode): void =
   cfg.apiMode = normalizedMode
   cfg.postStatusEnabled = true
   cfg.publishTimeEnabled = normalizedMode === "rest"
-  cfg.passwordLabel = t(
-    normalizedMode === "xmlrpc"
-      ? "setting.wordpress.password.label.xmlrpc"
-      : "setting.wordpress.password.label.rest"
-  )
+  // 标签保持简洁的「密码」；应用程序密码说明由 placeholder 与模式提示承担，避免长标签挤坏配置页布局
+  cfg.passwordLabel = undefined
   cfg.placeholder = createPlaceholder(normalizedMode)
 }
 
@@ -125,14 +122,11 @@ const onHomeChange = (value: string, cfg: WordpressConfig): void => {
     </template>
     <template #main="main">
       <el-alert
+        v-if="(main.cfg as WordpressConfig).apiMode === 'rest'"
         :closable="false"
         class="wp-auth-tip"
         type="info"
-        :title="
-          (main.cfg as WordpressConfig).apiMode === 'xmlrpc'
-            ? t('setting.wordpress.auth.xmlrpc.tip')
-            : t('setting.wordpress.auth.rest.tip')
-        "
+        :title="t('setting.wordpress.auth.rest.tip')"
       />
     </template>
   </common-blog-setting>

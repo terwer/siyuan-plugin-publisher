@@ -204,9 +204,9 @@ describe("WordpressSetting API mode and address parsing", () => {
     expect(apiModeItem.text()).toContain(zhCN["setting.wordpress.apiMode.xmlrpc"])
     expect(findApiModeGroup(wrapper).attributes("data-value")).toBe("rest")
     expect(wrapper.find(".wp-auth-tip").text()).toBe(zhCN["setting.wordpress.auth.rest.tip"])
-    expect(cfg.passwordLabel).toBe(zhCN["setting.wordpress.password.label.rest"])
+    expect(cfg.passwordLabel).toBeUndefined()
     expect(wrapper.find("[data-syp-tour='password']").attributes("data-label")).toBe(
-      zhCN["setting.wordpress.password.label.rest"]
+      zhCN["setting.common.password"]
     )
     expect(cfg.placeholder.apiUrlPlaceholder).toBe(zhCN["setting.wordpress.apiUrl.rest.tip"])
     expect(cfg.placeholder.passwordPlaceholder).toBe(zhCN["setting.wordpress.password.rest.tip"])
@@ -225,10 +225,10 @@ describe("WordpressSetting API mode and address parsing", () => {
     expect(cfg.publishTimeEnabled).toBe(false)
     expect(cfg.postStatusEnabled).toBe(true)
     expect(findApiModeGroup(wrapper).attributes("data-value")).toBe("xmlrpc")
-    expect(wrapper.find(".wp-auth-tip").text()).toBe(zhCN["setting.wordpress.auth.xmlrpc.tip"])
-    expect(cfg.passwordLabel).toBe(zhCN["setting.wordpress.password.label.xmlrpc"])
+    expect(wrapper.find(".wp-auth-tip").exists()).toBe(false)
+    expect(cfg.passwordLabel).toBeUndefined()
     expect(wrapper.find("[data-syp-tour='password']").attributes("data-label")).toBe(
-      zhCN["setting.wordpress.password.label.xmlrpc"]
+      zhCN["setting.common.password"]
     )
     expect(wrapper.find("input[placeholder='" + zhCN["setting.wordpress.apiUrl.xmlrpc.tip"] + "']").exists()).toBe(true)
     expect(wrapper.find("input[placeholder='" + zhCN["setting.wordpress.password.xmlrpc.tip"] + "']").exists()).toBe(true)
@@ -241,8 +241,9 @@ describe("WordpressSetting API mode and address parsing", () => {
     expect(cfg.publishTimeEnabled).toBe(true)
     expect(cfg.postStatusEnabled).toBe(true)
     expect(wrapper.find(".wp-auth-tip").text()).toBe(zhCN["setting.wordpress.auth.rest.tip"])
+    expect(cfg.passwordLabel).toBeUndefined()
     expect(wrapper.find("[data-syp-tour='password']").attributes("data-label")).toBe(
-      zhCN["setting.wordpress.password.label.rest"]
+      zhCN["setting.common.password"]
     )
     expect(wrapper.find("input[placeholder='" + zhCN["setting.wordpress.apiUrl.rest.tip"] + "']").exists()).toBe(true)
   })
@@ -256,7 +257,7 @@ describe("WordpressSetting API mode and address parsing", () => {
     expect(cfg.apiUrl).toBe("https://blog.example.com/xmlrpc.php")
     expect(cfg.apiMode).toBe("xmlrpc")
     expect(cfg.publishTimeEnabled).toBe(false)
-    expect(wrapper.find(".wp-auth-tip").text()).toBe(zhCN["setting.wordpress.auth.xmlrpc.tip"])
+    expect(wrapper.find(".wp-auth-tip").exists()).toBe(false)
 
     await updateHomeInput(wrapper, "https://blog.example.com/wp-json/wp/v2/")
     cfg = captured.cfg!
