@@ -121,13 +121,20 @@ const onHomeChange = (value: string, cfg: WordpressConfig): void => {
       </el-form-item>
     </template>
     <template #main="main">
-      <el-alert
-        v-if="(main.cfg as WordpressConfig).apiMode === 'rest'"
-        :closable="false"
-        class="wp-auth-tip"
-        type="info"
-        :title="t('setting.wordpress.auth.rest.tip')"
-      />
+      <div v-if="(main.cfg as WordpressConfig).apiMode === 'rest'" class="wp-auth-tip-row">
+        <el-alert
+          :closable="false"
+          class="wp-auth-tip"
+          type="info"
+          :title="t('setting.wordpress.auth.rest.tip')"
+        />
+      </div>
     </template>
   </common-blog-setting>
 </template>
+
+<style lang="stylus" scoped>
+/* 与表单内容列（label-width 96px）对齐，避免提示落在标签列显得错位 */
+.wp-auth-tip-row
+  margin-left 96px
+</style>
