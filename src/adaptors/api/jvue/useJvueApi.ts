@@ -17,6 +17,7 @@ import { SHARED_PROXY_MIDDLEWARE } from "~/src/utils/constants.ts"
 import { getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
 import { CategoryTypeEnum } from "zhi-blog-api"
 import { JvueApiAdaptor } from "~/src/adaptors/api/jvue/jvueApiAdaptor.ts"
+import { applyMetaweblogCapabilities } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 
 /**
  * 使用Jvue API的自定义hook
@@ -71,6 +72,8 @@ export const useJvueApi = async (key?: string, newCfg?: JvueConfig) => {
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
+  // MetaWeblog 族能力位兜底（发布状态开启、发布时间关闭、特色图片默认关闭）
+  applyMetaweblogCapabilities(cfg)
 
   // 创建Jvue API适配器
   const blogApi = new JvueApiAdaptor(appInstance, cfg)

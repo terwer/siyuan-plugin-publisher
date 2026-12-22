@@ -142,7 +142,7 @@ const forceWatchBlogId = (newBlogId: string) => {
   const apiTypeInfo = t("setting.blog.platform.support.common") + props.apiType + " "
   let blogName = formData.cfg.blogName
 
-  if (props.cfg?.knowledgeSpaceEnabled) {
+  if (formData.cfg?.knowledgeSpaceEnabled) {
     const kwSpace = formData.kwSpaces.find((item) => item.value === newBlogId)
     blogName = kwSpace ? kwSpace.label : formData.cfg.blogid ?? formData.cfg.blogName
     formData.cfg.blogName = blogName
@@ -335,7 +335,7 @@ const handleCateSearch = async () => {
     formData.kwSpaces = []
     formData.cfg.blogid = undefined
     // 初始化知识空间
-    if (props.cfg?.knowledgeSpaceEnabled) {
+    if (formData.cfg?.knowledgeSpaceEnabled) {
       await initKwSpaces(formData.ksKeyword)
     }
     // 展开下拉框
@@ -365,7 +365,7 @@ const initConf = async () => {
     formData.cfg = conf
 
     // 初始化知识空间
-    if (props.cfg?.knowledgeSpaceEnabled) {
+    if (formData.cfg?.knowledgeSpaceEnabled) {
       await initKwSpaces(formData.ksKeyword)
     }
   } else {
@@ -397,35 +397,35 @@ onMounted(async () => {
   <el-form v-else label-width="96px" class="bridge-setting-form">
     <el-alert v-if="formData.settingTips" :closable="false" :title="formData.settingTips" class="top-tip" type="info" />
     <el-alert
-      v-if="props.cfg?.knowledgeSpaceEnabled"
+      v-if="formData.cfg?.knowledgeSpaceEnabled"
       :closable="false"
-      :title="t('knowledgeSpaceEnabled.Tips').replace(/\[knowledge-space-title\]/g, props.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space'))"
+      :title="t('knowledgeSpaceEnabled.Tips').replace(/\[knowledge-space-title\]/g, formData.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space'))"
       class="top-tip"
       type="info"
     />
     <slot name="header" :cfg="formData.cfg"></slot>
     <!-- 首页 -->
-    <el-form-item v-if="props.cfg?.homeEnabled != false" :label="t('setting.common.home')" data-syp-tour="home">
+    <el-form-item v-if="formData.cfg?.homeEnabled != false" :label="t('setting.common.home')" data-syp-tour="home">
       <field-guide field="home">
         <el-input
           v-model="formData.cfg.home"
-          :placeholder="ph('home', props.cfg?.placeholder?.homePlaceholder || '')"
+          :placeholder="ph('home', formData.cfg?.placeholder?.homePlaceholder || '')"
           @input="handleHomeChange"
         />
       </field-guide>
     </el-form-item>
     <!-- API 地址 -->
-    <el-form-item v-if="props.cfg?.apiUrlEnabled != false" :label="t('setting.common.apiurl')" data-syp-tour="apiUrl">
+    <el-form-item v-if="formData.cfg?.apiUrlEnabled != false" :label="t('setting.common.apiurl')" data-syp-tour="apiUrl">
       <field-guide field="apiUrl">
-        <el-input v-model="formData.cfg.apiUrl" :placeholder="ph('apiUrl', props.cfg?.placeholder?.apiUrlPlaceholder || '')" />
+        <el-input v-model="formData.cfg.apiUrl" :placeholder="ph('apiUrl', formData.cfg?.placeholder?.apiUrlPlaceholder || '')" />
       </field-guide>
     </el-form-item>
     <!-- 登录名 -->
-    <el-form-item :label="formData.cfg.usernameLabel ?? t('setting.common.username')" v-if="props.cfg.usernameEnabled" data-syp-tour="username">
+    <el-form-item :label="formData.cfg.usernameLabel ?? t('setting.common.username')" v-if="formData.cfg.usernameEnabled" data-syp-tour="username">
       <field-guide field="username">
         <el-input
           v-model="formData.cfg.username"
-          :placeholder="ph('username', props.cfg?.placeholder?.usernamePlaceholder || '')"
+          :placeholder="ph('username', formData.cfg?.placeholder?.usernamePlaceholder || '')"
           @input="handleUsernameChange"
         />
       </field-guide>
@@ -442,7 +442,7 @@ onMounted(async () => {
           type="password"
           v-model="formData.cfg.password"
           show-password
-          :placeholder="ph('password', props.cfg?.placeholder?.passwordPlaceholder || '')"
+          :placeholder="ph('password', formData.cfg?.placeholder?.passwordPlaceholder || '')"
         />
       </field-guide>
       <a v-if="formData.cfg.showTokenTip" :href="formData.cfg.tokenSettingUrl" target="_blank"
@@ -461,7 +461,7 @@ onMounted(async () => {
           type="password"
           v-model="formData.cfg.password"
           show-password
-          :placeholder="ph('password', props.cfg?.placeholder?.passwordPlaceholder || '')"
+          :placeholder="ph('password', formData.cfg?.placeholder?.passwordPlaceholder || '')"
         />
       </field-guide>
       <a v-if="formData.cfg.showTokenTip" :href="formData.cfg.tokenSettingUrl" target="_blank"
@@ -510,12 +510,12 @@ onMounted(async () => {
     </el-form-item>
     <slot name="main" :cfg="formData.cfg" />
     <!-- 预览地址 -->
-    <el-form-item v-if="props.cfg?.previewUrlEnabled != false" :label="t('setting.blog.previewUrl')" data-syp-tour="previewUrl">
+    <el-form-item v-if="formData.cfg?.previewUrlEnabled != false" :label="t('setting.blog.previewUrl')" data-syp-tour="previewUrl">
       <field-guide field="previewUrl">
         <el-input
           v-model="formData.cfg.previewUrl"
-          :placeholder="ph('previewUrl', props.cfg?.placeholder?.previewUrlPlaceholder || '')"
-          :disabled="!props.cfg.allowPreviewUrlChange"
+          :placeholder="ph('previewUrl', formData.cfg?.placeholder?.previewUrlPlaceholder || '')"
+          :disabled="!formData.cfg.allowPreviewUrlChange"
         />
       </field-guide>
     </el-form-item>
@@ -528,14 +528,14 @@ onMounted(async () => {
       </field-guide>
     </el-form-item>
     <!-- 知识空间 -->
-    <el-form-item class="cate-input" :label="t('setting.blog.searchKeyword')" v-if="props.cfg?.cateSearchEnabled" data-syp-tour="knowledgeSpaceSearch">
+    <el-form-item class="cate-input" :label="t('setting.blog.searchKeyword')" v-if="formData.cfg?.cateSearchEnabled" data-syp-tour="knowledgeSpaceSearch">
       <el-input
         v-model="formData.ksKeyword"
-        :placeholder="t('setting.blog.searchKeyword.placeholder', { title: props.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space') })"
+        :placeholder="t('setting.blog.searchKeyword.placeholder', { title: formData.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space') })"
         @change="handleCateSearch"
       />
     </el-form-item>
-    <el-form-item :label="props.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space')" v-if="props.cfg?.knowledgeSpaceEnabled" data-syp-tour="knowledgeSpace">
+    <el-form-item :label="formData.cfg?.knowledgeSpaceTitle || t('setting.blog.knowledge.space')" v-if="formData.cfg?.knowledgeSpaceEnabled" data-syp-tour="knowledgeSpace">
       <field-guide field="blogid">
         <el-select
           v-model="formData.cfg.blogid"

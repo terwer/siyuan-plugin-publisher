@@ -12,7 +12,7 @@ import { ObjectUtil, StrUtil } from "zhi-common"
 import { safeMergeConfig } from "~/src/adaptors/api/base/configMergeUtil.ts"
 import { WordpressdotcomApiAdaptor } from "~/src/adaptors/api/wordpress-dot-com/wordpressdotcomApiAdaptor.ts"
 import { WordpressdotcomConfig } from "~/src/adaptors/api/wordpress-dot-com/wordpressdotcomConfig.ts"
-import { WordpressConfig } from "~/src/adaptors/api/wordpress/wordpressConfig.ts"
+import { applyMetaweblogCapabilities } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
@@ -54,7 +54,7 @@ export const useWordpressdotcomApi = async (key?: string, newCfg?: Wordpressdotc
       const wordpressUsername = Utils.emptyOrDefault(process.env.VITE_WORDPRESS_USERNAME, "")
       const wordpressAuthToken = Utils.emptyOrDefault(process.env.VITE_WORDPRESS_AUTH_TOKEN, "")
       const middlewareUrl = Utils.emptyOrDefault(process.env.VITE_MIDDLEWARE_URL, SHARED_PROXY_MIDDLEWARE)
-      cfg = new WordpressConfig(wordpressApiUrl, wordpressUsername, wordpressAuthToken, middlewareUrl)
+      cfg = new WordpressdotcomConfig(wordpressApiUrl, wordpressUsername, wordpressAuthToken, middlewareUrl)
     } else {
     }
     // 初始化posidKey
@@ -74,6 +74,8 @@ export const useWordpressdotcomApi = async (key?: string, newCfg?: Wordpressdotc
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
+  // MetaWeblog 族能力位兜底（发布状态开启、发布时间关闭、特色图片默认关闭）
+  applyMetaweblogCapabilities(cfg)
 
   // 创建 Wordpress.com API 适配器
   const blogApi = new WordpressdotcomApiAdaptor(appInstance, cfg)

@@ -31,41 +31,51 @@ export const usePublishValidation = () => {
   const appInstance = new PublisherAppInstance()
 
   const validatePlatformPublish = async (platformKey: string): Promise<PublishValidationGateResult> => {
-    const publishCfg = await getPublishCfg(platformKey)
-    const dynCfg = publishCfg.dynCfg
+    try {
+      const publishCfg = await getPublishCfg(platformKey)
+      const dynCfg = publishCfg.dynCfg
 
-    // 分享专用平台（PrivateBin）不参与发布校验与发布链路；防误调用不落到 Adaptors.getAdaptor
-    if (isShareOnlyPlatform(dynCfg?.subPlatformType)) {
-      return {
-        canPublish: false,
-        isAuth: dynCfg?.isAuth === true,
-        dynCfg,
-        reason: t("publishValidation.shareOnly"),
+      // 分享专用平台（PrivateBin）不参与发布校验与发布链路；防误调用不落到 Adaptors.getAdaptor
+      if (isShareOnlyPlatform(dynCfg?.subPlatformType)) {
+        return {
+          canPublish: false,
+          isAuth: dynCfg?.isAuth === true,
+          dynCfg,
+          reason: t("publishValidation.shareOnly"),
+        }
       }
-    }
 
-    if (!publishCfg.cfg || !dynCfg?.platformKey) {
+      if (!publishCfg.cfg || !dynCfg?.platformKey) {
+        return {
+          canPublish: false,
+          isAuth: false,
+          dynCfg,
+          reason: t("publishValidation.incomplete"),
+        }
+      }
+
+      const apiAdaptor = await Adaptors.getAdaptor(platformKey, publishCfg.cfg)
+      const api = Utils.blogApi(appInstance, apiAdaptor)
+      const validation = await api.validatePublish()
+
+      return {
+        ...validation,
+        isAuth: dynCfg.isAuth === true,
+        dynCfg,
+        canPublish: dynCfg.isAuth === true && validation.canPublish === true,
+        reason:
+          dynCfg.isAuth === true
+            ? validation.reason
+            : validation.reason || t("quickPublish.tooltip.unauthorized"),
+      }
+    } catch {
+      // 单个平台配置损坏、平台 key 已不再受支持（如历史版本遗留配置）时，
+      // 只把该平台标记为不可发布，不能让整份平台的发布初始化抛错失败。
       return {
         canPublish: false,
         isAuth: false,
-        dynCfg,
         reason: t("publishValidation.incomplete"),
       }
-    }
-
-    const apiAdaptor = await Adaptors.getAdaptor(platformKey, publishCfg.cfg)
-    const api = Utils.blogApi(appInstance, apiAdaptor)
-    const validation = await api.validatePublish()
-
-    return {
-      ...validation,
-      isAuth: dynCfg.isAuth === true,
-      dynCfg,
-      canPublish: dynCfg.isAuth === true && validation.canPublish === true,
-      reason:
-        dynCfg.isAuth === true
-          ? validation.reason
-          : validation.reason || t("quickPublish.tooltip.unauthorized"),
     }
   }
 

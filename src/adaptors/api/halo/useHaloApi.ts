@@ -7,7 +7,7 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { CategoryTypeEnum } from "zhi-blog-api"
+import { CategoryTypeEnum, CoverMode } from "zhi-blog-api"
 import { ObjectUtil, StrUtil } from "zhi-common"
 import { safeMergeConfig } from "~/src/adaptors/api/base/configMergeUtil.ts"
 import { HaloApiAdaptor } from "~/src/adaptors/api/halo/HaloApiAdaptor.ts"
@@ -62,6 +62,10 @@ const useHaloApi = async (key: string, newCfg?: HaloConfig) => {
   // picbed service
   cfg.picgoPicbedSupported = true
   cfg.bundledPicbedSupported = true
+  // 封面能力位：Halo 原生支持题头图与自定义封面；旧存储里可能残留 false，运行时强制纠正
+  cfg.featuredImageEnabled = true
+  cfg.coverEnabled = true
+  cfg.coverMode = CoverMode.Url
 
   // 创建 Halo API 适配器
   const blogApi = new HaloApiAdaptor(appInstance, cfg)

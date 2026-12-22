@@ -155,9 +155,17 @@ export const useQuickPublish = () => {
         const postidKey = getDynPostidKey(item.platformKey)
         const postMetaValue = ObjectUtil.getProperty(postMeta, postidKey)
         const isAuthorized = item.isAuth === true
-        const validation = isAuthorized
-          ? await publishValidation.validatePlatformPublish(item.platformKey)
-          : { canPublish: false, reason: t("quickPublish.tooltip.unauthorized") }
+        let validation: { canPublish?: boolean; reason?: string } = {
+          canPublish: false,
+          reason: t("quickPublish.tooltip.unauthorized"),
+        }
+        if (isAuthorized) {
+          try {
+            validation = await publishValidation.validatePlatformPublish(item.platformKey)
+          } catch {
+            validation = { canPublish: false, reason: t("publishValidation.incomplete") }
+          }
+        }
 
         if (isAuthorized && validation.canPublish === true && !StrUtil.isEmptyString(postMetaValue)) {
           setPreviewLink(item.platformKey, String(postMetaValue))

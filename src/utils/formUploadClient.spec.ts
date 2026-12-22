@@ -164,4 +164,32 @@ describe("createFormUploadClient", () => {
     expect(getFormDataFetchSpy).not.toHaveBeenCalled()
     expect(middlewareFormPost).toHaveBeenCalled()
   })
+
+  it("passes the original FormData body to the forward proxy and records status metadata", async () => {
+    const appInstance = { moduleBase: "/", win: {} } as any
+    const formData = new FormData()
+    formData.append("file", new Blob(["payload"]), "payload.txt")
+    const forwardProxyFormPost = vi.fn(async () => ({ body: '{"ok":true}', status: 201 }))
+    const client = createFormUploadClient({
+      appInstance,
+      isUseSiyuanProxy: false,
+      isInSiyuanOrSiyuanNewWin: () => false,
+      forwardProxyFormPost,
+      middlewareFormPost: vi.fn(),
+    })
+    const diagnostic: Record<string, unknown> = {}
+
+    const json = await client.postJson({
+      url: publicUrl,
+      headers: [{}],
+      formData,
+      forceProxy: true,
+      diagnostic: diagnostic as any,
+    })
+
+    expect(json).toEqual({ ok: true })
+    expect(forwardProxyFormPost).toHaveBeenCalledWith(publicUrl, [{}], formData, true)
+    expect(diagnostic.status).toBe(201)
+    expect(diagnostic.transport).toBe("siyuan-forward-proxy")
+  })
 })

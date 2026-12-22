@@ -272,3 +272,171 @@ describe("createJsonFetchClient other transports", () => {
     expect(buildDiagnosticPreview).toHaveBeenCalled()
   })
 })
+
+describe("createJsonFetchClient fetchWithResponse", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("returns normalized status and headers for plugin-node-fetch while keeping fetch result unchanged", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(true)
+    const response = mockPluginFetchResponse({
+      status: 201,
+      body: '{"id":1}',
+      contentType: "application/json; charset=utf-8",
+    })
+    response.headers.set("X-WP-Total", "7")
+    vi.spyOn(PluginFetchUtil, "getPluginNodeFetch").mockReturnValue(
+      vi.fn(async () => response) as any
+    )
+
+    const client = createJsonFetchClient(baseDeps)
+    const request = { url: publicUrl, headers: [{}], method: "POST" as const, params: { q: 1 } }
+    const result = await client.fetchWithResponse(request)
+
+    expect(result).toEqual({
+      data: { id: 1 },
+      status: 201,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "x-wp-total": "7",
+      },
+      transport: "plugin-node-fetch",
+    })
+    expect(await client.fetch(request)).toEqual({ id: 1 })
+  })
+
+  it("keeps the non-text plugin payload shape and still exposes response metadata", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(true)
+    const raw = Buffer.from("binary-payload")
+    const response = mockPluginFetchResponse({ status: 200, body: raw, contentType: "image/png" })
+    vi.spyOn(PluginFetchUtil, "getPluginNodeFetch").mockReturnValue(
+      vi.fn(async () => response) as any
+    )
+
+    const client = createJsonFetchClient(baseDeps)
+    const result = await client.fetchWithResponse({
+      url: publicUrl,
+      headers: [{}],
+      method: "GET",
+      responseEncoding: "base64",
+    })
+
+    expect(result.data).toEqual({
+      body: raw.toString("base64"),
+      status: 200,
+      contentType: "image/png",
+    })
+    expect(result.status).toBe(200)
+    expect(result.headers["content-type"]).toBe("image/png")
+    expect(result.transport).toBe("plugin-node-fetch")
+  })
+
+  it("exposes status and normalized headers from the forward-proxy transport", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(false)
+    const siyuanForwardProxyFetch = vi.fn(async () => ({ via: "legacy" }))
+    const siyuanForwardProxyFetchWithResponse = vi.fn(async () => ({
+      data: { id: 5, "cors-received-headers": JSON.stringify({ "X-From-Data": "1" }) },
+      status: 206,
+      headers: { "Content-Type": "application/json", "X-WP-TotalPages": 2 },
+    }))
+    const client = createJsonFetchClient({
+      ...baseDeps,
+      isUseSiyuanProxy: true,
+      isInSiyuanOrSiyuanNewWin: () => false,
+      siyuanForwardProxyFetch,
+      siyuanForwardProxyFetchWithResponse,
+    })
+
+    const result = await client.fetchWithResponse({ url: localUrl, headers: [{}], forceProxy: true })
+
+    expect(result).toEqual({
+      data: { id: 5, "cors-received-headers": JSON.stringify({ "X-From-Data": "1" }) },
+      status: 206,
+      headers: {
+        "x-from-data": "1",
+        "content-type": "application/json",
+        "x-wp-totalpages": "2",
+      },
+      transport: "siyuan-forward-proxy",
+    })
+    expect(siyuanForwardProxyFetch).not.toHaveBeenCalled()
+    expect(siyuanForwardProxyFetchWithResponse).toHaveBeenCalledWith(
+      localUrl,
+      [{}],
+      undefined,
+      "GET",
+      "application/json",
+      true,
+      "text",
+      "text"
+    )
+  })
+
+  it("falls back to legacy forward-proxy fetch and keeps the legacy fetch return value", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(false)
+    const corsReceived = JSON.stringify({ "X-Legacy": "y" })
+    const siyuanForwardProxyFetch = vi.fn(async () => ({ id: 9, "cors-received-headers": corsReceived }))
+    const client = createJsonFetchClient({
+      ...baseDeps,
+      isUseSiyuanProxy: true,
+      isInSiyuanOrSiyuanNewWin: () => false,
+      siyuanForwardProxyFetch,
+    })
+
+    const request = { url: localUrl, headers: [{}], forceProxy: true }
+    const result = await client.fetchWithResponse(request)
+
+    expect(result.data).toEqual({ id: 9, "cors-received-headers": corsReceived })
+    expect(result.status).toBeUndefined()
+    expect(result.headers).toEqual({ "x-legacy": "y" })
+    expect(result.transport).toBe("siyuan-forward-proxy")
+    expect(await client.fetch(request)).toEqual(result.data)
+  })
+
+  it("parses cors-received-headers from middleware data without removing it from the data", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(false)
+    const corsReceived = JSON.stringify({ "Set-Cookie": "sid=1", "Content-Type": "application/json" })
+    const middlewareFetch = vi.fn(async () => ({ ok: true, "cors-received-headers": corsReceived }))
+    const client = createJsonFetchClient({
+      ...baseDeps,
+      isUseSiyuanProxy: false,
+      isInSiyuanOrSiyuanNewWin: () => true,
+      middlewareFetch,
+    })
+
+    const request = { url: publicUrl, headers: [{}], method: "GET" as const }
+    const result = await client.fetchWithResponse(request)
+
+    expect(result.transport).toBe("middleware-fetch")
+    expect(result.headers).toEqual({ "set-cookie": "sid=1", "content-type": "application/json" })
+    expect(result.data).toEqual({ ok: true, "cors-received-headers": corsReceived })
+    const legacy = await client.fetch(request)
+    expect(legacy).toEqual({ ok: true, "cors-received-headers": corsReceived })
+    expect(legacy["cors-received-headers"]).toBe(corsReceived)
+  })
+
+  it("uses middlewareFetchWithResponse when provided and merges data headers with response headers", async () => {
+    vi.spyOn(PluginFetchUtil, "canUsePluginFetch").mockReturnValue(false)
+    const corsReceived = JSON.stringify({ "X-From-Data": "d" })
+    const middlewareFetchWithResponse = vi.fn(async () => ({
+      data: { ok: true, "cors-received-headers": corsReceived },
+      status: 202,
+      headers: new Headers({ "X-Resp": "r" }),
+    }))
+    const client = createJsonFetchClient({
+      ...baseDeps,
+      isUseSiyuanProxy: false,
+      isInSiyuanOrSiyuanNewWin: () => true,
+      middlewareFetch: vi.fn(async () => ({ legacy: true })),
+      middlewareFetchWithResponse,
+    })
+
+    const result = await client.fetchWithResponse({ url: publicUrl, headers: [{}], method: "GET" })
+
+    expect(result.status).toBe(202)
+    expect(result.headers).toEqual({ "x-from-data": "d", "x-resp": "r" })
+    expect(result.data).toEqual({ ok: true, "cors-received-headers": corsReceived })
+    expect(result.transport).toBe("middleware-fetch")
+  })
+})

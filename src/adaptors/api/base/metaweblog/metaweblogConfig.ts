@@ -8,6 +8,7 @@
  */
 
 import { CategoryTypeEnum, PageTypeEnum, PicbedServiceTypeEnum } from "zhi-blog-api"
+import type { BlogConfig } from "zhi-blog-api"
 import { MetaweblogPlaceholder } from "~/src/adaptors/api/base/metaweblog/metaweblogPlaceholder.ts"
 import { CommonBlogConfig } from "~/src/adaptors/api/base/commonBlogConfig.ts"
 
@@ -93,6 +94,20 @@ export class MetaweblogConfig extends CommonBlogConfig {
    */
   public featuredImageEnabled = false
 
+  /**
+   * 是否支持在发布表单中选择文章发布状态。
+   *
+   * MetaWeblog 协议支持发布 / 草稿 / 私密，默认开启；其它能力配置与普通对象都要保持该默认值。
+   */
+  public postStatusEnabled = true
+
+  /**
+   * 是否支持在发布表单中自定义发布时间。
+   *
+   * MetaWeblog 平台以发布状态控制，发布表单不展示发布时间选择，默认关闭。
+   */
+  public publishTimeEnabled = false
+
   constructor(home: string, apiUrl: string, username: string, password: string, middlewareUrl?: string) {
     super(home, apiUrl, username, password, middlewareUrl)
 
@@ -116,6 +131,10 @@ export class MetaweblogConfig extends CommonBlogConfig {
     this.categoryType = CategoryTypeEnum.CategoryType_Multi
     this.allowCateChange = true
     this.knowledgeSpaceEnabled = false
+    // MetaWeblog 平台能力位：支持发布状态、不支持发布时间选择、默认不开启特色图片
+    this.postStatusEnabled = true
+    this.publishTimeEnabled = false
+    this.featuredImageEnabled = false
     // MetaWeblog 协议自带 metaWeblog.newMediaObject（见 metaweblogBlogApiAdaptor），
     // 平台图床可用，新账号默认选「当前平台」；显式选择「不使用」不会被覆盖
     this.picbedService = PicbedServiceTypeEnum.Bundled
@@ -125,4 +144,20 @@ export class MetaweblogConfig extends CommonBlogConfig {
     // 子类可按平台图床的固定域名补充正则；默认空数组由同站点判断覆盖。
     this.platformImageUrlPatterns = []
   }
+}
+
+/**
+ * MetaWeblog 族能力位兜底。
+ *
+ * 发布链路里拿到的配置可能是设置反序列化并合并出来的普通对象，显式字段会覆盖构造函数默认值。
+ * 运行时统一强制协议族的标准能力：支持发布状态、不支持自定义发布时间、不默认开启特色图片；
+ * 需要额外能力的平台（如 WordPress 的特色图片）在各自 hook 中调用后再显式追加。
+ *
+ * @param cfg - 平台配置
+ */
+export const applyMetaweblogCapabilities = <T extends BlogConfig>(cfg: T): T => {
+  cfg.postStatusEnabled = true
+  cfg.publishTimeEnabled = false
+  cfg.featuredImageEnabled = false
+  return cfg
 }

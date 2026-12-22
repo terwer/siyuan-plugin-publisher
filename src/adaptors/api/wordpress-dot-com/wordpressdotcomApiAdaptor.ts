@@ -7,7 +7,7 @@
  *  of this license document, but changing it is not allowed.
  */
 
-import { WordpressConfig } from "~/src/adaptors/api/wordpress/wordpressConfig.ts"
+import { MetaweblogConfig } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { PublisherAppInstance } from "~/src/publisherAppInstance.ts"
 import { createAppLogger } from "~/src/utils/appLogger.ts"
 import { MetaweblogBlogApiAdaptor } from "~/src/adaptors/api/base/metaweblog/metaweblogBlogApiAdaptor.ts"
@@ -29,7 +29,7 @@ class WordpressdotcomApiAdaptor extends MetaweblogBlogApiAdaptor {
    * @param appInstance 应用实例
    * @param cfg 配置项
    */
-  constructor(appInstance: PublisherAppInstance, cfg: WordpressConfig) {
+  constructor(appInstance: PublisherAppInstance, cfg: MetaweblogConfig) {
     super(appInstance, cfg)
     this.logger = createAppLogger("wordpress-dot-com-api-adaptor")
     this.cfg.blogid = "wordpress-dot-com"

@@ -9,7 +9,7 @@
 
 import { MetaweblogConfig } from "~/src/adaptors/api/base/metaweblog/metaweblogConfig.ts"
 import { CategoryTypeEnum, CoverMode, PageTypeEnum } from "zhi-blog-api"
-import WordpressUtils from "~/src/adaptors/api/wordpress/wordpressUtils.ts"
+import WordpressUtils, { type WordpressApiMode } from "~/src/adaptors/api/wordpress/wordpressUtils.ts"
 
 /**
  * WordPress 配置
@@ -19,9 +19,17 @@ import WordpressUtils from "~/src/adaptors/api/wordpress/wordpressUtils.ts"
  */
 class WordpressConfig extends MetaweblogConfig {
   /**
+   * WordPress API 模式。
+   *
+   * - `rest`：WordPress REST API（新建账号默认）
+   * - `xmlrpc`：WordPress XML-RPC（历史配置按端点推断保留）
+   */
+  public apiMode: WordpressApiMode = "rest"
+
+  /**
    * WordPress 配置项
    *
-   * @param homeAddr WordPress 主页
+   * @param homeAddr WordPress 主页或完整 API 地址
    * @param username 用户名
    * @param password 密码
    * @param middlewareUrl 代理地址
@@ -29,9 +37,10 @@ class WordpressConfig extends MetaweblogConfig {
   constructor(homeAddr: string, username: string, password: string, middlewareUrl?: string) {
     super(homeAddr, "", username, password, middlewareUrl)
 
-    const { home, apiUrl } = WordpressUtils.parseHomeAndUrl(homeAddr)
+    const { home, apiUrl, apiMode } = WordpressUtils.parseAddress(homeAddr, "rest")
     this.home = home
     this.apiUrl = apiUrl
+    this.apiMode = apiMode
     this.previewUrl = "/?p=[postid]"
     this.pageType = PageTypeEnum.Html
     this.usernameEnabled = true
@@ -44,10 +53,13 @@ class WordpressConfig extends MetaweblogConfig {
     this.knowledgeSpaceEnabled = false
 
     // WordPress 的文章支持特写图（featured image）：图片先上传到媒体库拿到附件 ID，
-    // 再随 metaWeblog.newPost / metaWeblog.editPost 的文章结构提交，见 WordpressApiAdaptor。
+    // 再随文章结构提交（XML-RPC 走 metaWeblog.newPost / editPost，REST 走 post.featured_media）。
     this.coverEnabled = true
     this.coverMode = CoverMode.Upload
     this.featuredImageEnabled = true
+    // WordPress 支持发布状态与自定义发布时间（XML-RPC 模式由运行时关闭发布时间）
+    this.postStatusEnabled = true
+    this.publishTimeEnabled = this.apiMode === "rest"
     // issue #1580：WordPress 媒体库图片位于站点域名下（/wp-content/uploads/），由同站点判断跳过。
     this.remoteImageUploadSupported = true
     this.platformImageUrlPatterns = []

@@ -49,10 +49,21 @@ export class BaseBlogApi extends BlogApi {
     this.logger = createAppLogger("base-blog-api")
     this.baseExtendApi = new BaseExtendApi(this, cfg)
 
-    const { isUseSiyuanProxy, proxyFetch, corsFetch } = useProxy(cfg.middlewareUrl, cfg.corsAnywhereUrl, cfg.isCorsProxy)
+    const {
+      isUseSiyuanProxy,
+      proxyFetch,
+      proxyFetchWithResponse,
+      corsFetch,
+      corsFetchWithResponse,
+    } = useProxy(cfg.middlewareUrl, cfg.corsAnywhereUrl, cfg.isCorsProxy)
     this.isUseSiyuanProxy = isUseSiyuanProxy
     this.proxyFetch = proxyFetch
     this.corsFetch = corsFetch
+    // 用局部常量捕获代理入口，避免闭包经 this 二次读取带来的初始化顺序风险
+    const forwardProxyFetch = proxyFetch
+    const forwardProxyFetchWithResponse = proxyFetchWithResponse
+    const corsFetchFn = corsFetch
+    const corsFetchWithResponseFn = corsFetchWithResponse
     const { isInSiyuanOrSiyuanNewWin } = useSiyuanDevice()
     this.formUploadClient = createFormUploadClient({
       appInstance: this.appInstance,
@@ -60,7 +71,7 @@ export class BaseBlogApi extends BlogApi {
       isUseSiyuanProxy: this.isUseSiyuanProxy,
       isInSiyuanOrSiyuanNewWin,
       forwardProxyFormPost: async (reqUrl, reqHeaders, body, fp) => {
-        const fetchResult = await this.proxyFetch(
+        const fetchResult = await forwardProxyFetch(
           reqUrl,
           reqHeaders,
           body,
@@ -72,7 +83,7 @@ export class BaseBlogApi extends BlogApi {
         )
         return { body: Base64.fromBase64(fetchResult.body) }
       },
-      middlewareFormPost: (reqUrl, reqHeaders, body) => this.corsFetch(reqUrl, reqHeaders, body, "POST"),
+      middlewareFormPost: (reqUrl, reqHeaders, body) => corsFetchFn(reqUrl, reqHeaders, body, "POST"),
       isCorsProxy: cfg.isCorsProxy,
     })
     this.jsonFetchClient = createJsonFetchClient({
@@ -80,9 +91,35 @@ export class BaseBlogApi extends BlogApi {
       isUseSiyuanProxy: this.isUseSiyuanProxy,
       isInSiyuanOrSiyuanNewWin,
       siyuanForwardProxyFetch: (reqUrl, reqHeaders, params, method, contentType, fp, pe, re) =>
-        this.proxyFetch(reqUrl, reqHeaders, params, method, contentType, fp, pe, re),
+        forwardProxyFetch(
+          reqUrl,
+          reqHeaders,
+          params,
+          method as "GET" | "POST" | "PUT" | "DELETE" | "PATCH",
+          contentType,
+          fp,
+          pe,
+          re
+        ),
       middlewareFetch: (reqUrl, reqHeaders, params, method) =>
-        this.corsFetch(reqUrl, reqHeaders, params, method),
+        corsFetchFn(reqUrl, reqHeaders, params, method as "GET" | "POST" | "PUT" | "DELETE"),
+      siyuanForwardProxyFetchWithResponse: forwardProxyFetchWithResponse
+        ? (reqUrl, reqHeaders, params, method, contentType, fp, pe, re) =>
+            forwardProxyFetchWithResponse(
+              reqUrl,
+              reqHeaders,
+              params,
+              method as "GET" | "POST" | "PUT" | "DELETE" | "PATCH",
+              contentType,
+              fp,
+              pe,
+              re
+            )
+        : undefined,
+      middlewareFetchWithResponse: corsFetchWithResponseFn
+        ? (reqUrl, reqHeaders, params, method) =>
+            corsFetchWithResponseFn(reqUrl, reqHeaders, params, method as "GET" | "POST" | "PUT" | "DELETE")
+        : undefined,
       isCorsProxy: cfg.isCorsProxy,
     })
   }
@@ -116,6 +153,60 @@ export class BaseBlogApi extends BlogApi {
   }
 
   // ===================================================================================================================
+  /**
+   * API 代理请求（带响应元数据）
+   *
+   * 返回 `{ data, status, headers, transport }`；`apiFetch` 取其中的 `data` 以保持原有返回值。
+   *
+   * @param url - 请求的 URL
+   * @param headers - 请求的头部信息，默认为空数组
+   * @param params - 请求的参数，默认为 undefined
+   * @param method - 请求的 HTTP 方法，默认为 GET
+   * @param contentType - 请求的内容类型，默认为 application/json
+   * @param forceProxy - 是否强制使用代理，默认为 false
+   * @param payloadEncoding - 请求体的编码方式，默认为 text
+   * @param responseEncoding - 响应体的编码方式，默认为 text
+   */
+  public async apiFetchWithResponse(
+    url: string,
+    headers: any[] = [],
+    params: any = undefined,
+    method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH" = "GET",
+    contentType: string = "application/json",
+    forceProxy: boolean = false,
+    payloadEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text",
+    responseEncoding:
+      | "text"
+      | "base64"
+      | "base64-std"
+      | "base64-url"
+      | "base32"
+      | "base32-std"
+      | "base32-hex"
+      | "hex" = "text"
+  ) {
+    const header = headers.length > 0 ? headers[0] : {}
+    delete header["x-cors-headers"]
+    return await this.jsonFetchClient.fetchWithResponse({
+      url,
+      headers: [{ ...header }],
+      params,
+      method,
+      contentType,
+      forceProxy,
+      payloadEncoding,
+      responseEncoding,
+    })
+  }
+
   /**
    * API 代理请求
    *
@@ -154,18 +245,17 @@ export class BaseBlogApi extends BlogApi {
       | "base32-hex"
       | "hex" = "text"
   ) {
-    const header = headers.length > 0 ? headers[0] : {}
-    delete header["x-cors-headers"]
-    return await this.jsonFetchClient.fetch({
+    const response = await this.apiFetchWithResponse(
       url,
-      headers: [{ ...header }],
+      headers,
       params,
       method,
       contentType,
       forceProxy,
       payloadEncoding,
-      responseEncoding,
-    })
+      responseEncoding
+    )
+    return response.data
   }
 
   /**

@@ -27,6 +27,7 @@ import { VERIFIED_PLATFORM_ROWS, mergedPlatformConfig, renderableTourAnchors } f
  * 覆盖 `verifiedPlatformRows.ts` 里的全部已验证平台。
  */
 const COMMON_BLOG_ANCHORS = [
+  "apiMode",
   "home",
   "apiUrl",
   "username",

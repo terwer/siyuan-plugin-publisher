@@ -67,7 +67,7 @@
 
 | 平台 | 说明 |
 |---|---|
-| [WordPress](/platforms/wordpress-wordpress) | 自建 WordPress，XML-RPC |
+| [WordPress](/platforms/wordpress-wordpress) | 自建 WordPress，REST API / XML-RPC |
 | [WordPress.com](/platforms/wordpress-wordpressdotcom) | 官方托管站点 |
 | [博客园](/platforms/metaweblog-cnblogs) | MetaWeblog 协议 |
 | [Typecho](/platforms/metaweblog-typecho) | MetaWeblog 协议 |
