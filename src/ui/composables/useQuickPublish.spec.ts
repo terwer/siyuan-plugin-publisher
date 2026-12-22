@@ -579,8 +579,8 @@ describe("useQuickPublish", () => {
     const broken = {
       platformType: PlatformType.Common,
       subPlatformType: SubPlatformType.Common_Yuque,
-      platformKey: "common_Privatebin",
-      platformName: "PrivateBin",
+      platformKey: "common_LegacyUnknown",
+      platformName: "历史未知平台",
       authMode: AuthMode.API,
       isEnabled: true,
       isAuth: true,
@@ -595,7 +595,7 @@ describe("useQuickPublish", () => {
     } as DynamicConfig
 
     mockValidatePlatformPublish.mockImplementation(async (platformKey: string) => {
-      if (platformKey === "common_Privatebin") {
+      if (platformKey === "common_LegacyUnknown") {
         throw new Error("Invalid platform key")
       }
       return { canPublish: true }
@@ -623,7 +623,7 @@ describe("useQuickPublish", () => {
 
     expect(quickPublish.state.hasDocument).toBe(true)
     expect(quickPublish.state.docTitle).toBe("快速发布测试文档")
-    expect(quickPublish.state.platformItems.find((item) => item.platformKey === "common_Privatebin")).toMatchObject({
+    expect(quickPublish.state.platformItems.find((item) => item.platformKey === "common_LegacyUnknown")).toMatchObject({
       isAuthorized: false,
       isPublishReady: false,
     })
@@ -631,5 +631,61 @@ describe("useQuickPublish", () => {
       isAuthorized: true,
       isPublishReady: true,
     })
+  })
+
+  it("keeps share-only PrivateBin accounts out of quick publish platform items", async () => {
+    let quickPublish!: ReturnType<typeof useQuickPublish>
+
+    const Harness = defineComponent({
+      setup() {
+        quickPublish = useQuickPublish()
+        return () => h("div")
+      },
+    })
+
+    const yuque = {
+      platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_Yuque,
+      platformKey: "common_Yuque",
+      platformName: "语雀",
+      authMode: AuthMode.API,
+      isEnabled: true,
+      isAuth: true,
+      isSys: false,
+    } as DynamicConfig
+    const privatebin = {
+      platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_PrivateBin,
+      platformKey: "common_Privatebin",
+      platformName: "PrivateBin",
+      authMode: AuthMode.API,
+      isEnabled: true,
+      isAuth: true,
+      isSys: false,
+    } as DynamicConfig
+
+    const store = usePublishSettingStore()
+    store.getSetting = vi.fn().mockResolvedValue({
+      [DYNAMIC_CONFIG_KEY]: setDynamicJsonCfg([yuque, privatebin]),
+      "20260509120000-test": {},
+    } as any)
+    mockValidatePlatformPublish.mockResolvedValue({ canPublish: true })
+
+    mount(Harness, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: "zh_CN",
+            messages: { zh_CN: zhCN },
+          }),
+        ],
+      },
+    })
+
+    await quickPublish.init()
+    expect(quickPublish.state.platformItems.map((item) => item.platformKey)).toEqual(["common_Yuque"])
+    expect(mockValidatePlatformPublish).toHaveBeenCalledTimes(1)
+    expect(mockValidatePlatformPublish).toHaveBeenCalledWith("common_Yuque")
   })
 })

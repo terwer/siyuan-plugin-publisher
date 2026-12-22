@@ -6,6 +6,10 @@
 对照下表选一个最接近的类型：静态博客（GitHub / GitLab 系）、博客协议（WordPress / MetaWeblog）、网页授权（Cookie 登录）或平台 API。
 :::
 
+## 加密分享
+
+[PrivateBin](/platforms/privatebin) 通过「账号设置 → 添加账号」添加 PrivateBin 实例，作为分享专用账号使用；它不出现在快速发布平台卡片、批量分发、文章管理与发布记录中，仅在快速发布页的「加密分享」分组中使用。
+
 ## 通用平台
 
 | 平台 | 接入方式 | 说明 |

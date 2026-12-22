@@ -14,6 +14,7 @@ import {
 import { notifyQuickPublishResult } from "~/src/ui/composables/useQuickPublishToast.ts"
 import { usePublishValidation } from "~/src/ui/composables/usePublishValidation.ts"
 import { DynamicConfig, DynamicJsonCfg, getDynPostidKey } from "~/src/platforms/dynamicConfig.ts"
+import { isShareOnlyPlatform } from "~/src/platforms/platformCapabilities.ts"
 import { usePreferenceSettingStore } from "~/src/stores/usePreferenceSettingStore.ts"
 import { usePublishSettingStore } from "~/src/stores/usePublishSettingStore.ts"
 import { DYNAMIC_CONFIG_KEY } from "~/src/utils/constants.ts"
@@ -144,7 +145,9 @@ export const useQuickPublish = () => {
       const setting = await getSetting()
       const dynJsonCfg = JsonUtil.safeParse<DynamicJsonCfg>(setting[DYNAMIC_CONFIG_KEY], {} as DynamicJsonCfg)
       const dynamicConfigArray = dynJsonCfg?.totalCfg || []
-      const enabledConfigArray = dynamicConfigArray.filter((item) => item.isEnabled)
+      const enabledConfigArray = dynamicConfigArray.filter(
+        (item) => item.isEnabled && !isShareOnlyPlatform(item.subPlatformType)
+      )
       const postMeta = state.hasDocument ? ObjectUtil.getProperty(setting, pageId, {}) : {}
       const platformItems: QuickPublishPlatformItem[] = []
 

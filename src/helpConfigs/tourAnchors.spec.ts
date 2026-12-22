@@ -45,7 +45,10 @@ const COMMON_BLOG_ANCHORS = [
 
 const LOCAL_SYSTEM_ANCHORS = ["storePath", "imageStorePath", "fsYamlType"]
 
-const KNOWN_ANCHORS = [...COMMON_BLOG_ANCHORS, ...LOCAL_SYSTEM_ANCHORS]
+// 分享专用平台（PrivateBin）的配置页锚点
+const PRIVATEBIN_ANCHORS = ["endpoint", "defaultFormat", "enabled"]
+
+const KNOWN_ANCHORS = [...COMMON_BLOG_ANCHORS, ...LOCAL_SYSTEM_ANCHORS, ...PRIVATEBIN_ANCHORS]
 
 // 鉴权行按 passwordType 三选一渲染，同一引导里不允许同时出现两种
 const AUTH_ANCHORS = ["password", "token", "cookie"]

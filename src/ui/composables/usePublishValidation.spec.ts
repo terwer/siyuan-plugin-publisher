@@ -136,4 +136,26 @@ describe("usePublishValidation", () => {
       isAuth: false,
     })
   })
+
+  it("guards share-only PrivateBin accounts from publish validation and adaptor lookups", async () => {
+    const dynCfg = createDynCfg({
+      platformType: PlatformType.Common,
+      subPlatformType: SubPlatformType.Common_PrivateBin,
+      platformKey: "common_Privatebin-abc123",
+      platformName: "PrivateBin",
+      isEnabled: true,
+      isAuth: true,
+    })
+    const setting = {
+      [DYNAMIC_CONFIG_KEY]: setDynamicJsonCfg([dynCfg]),
+      [dynCfg.platformKey]: { endpoint: "https://bin.example.com/" },
+    }
+    const { exposed } = mountHarness(setting)
+
+    const result = await exposed.validatePlatformPublish(dynCfg.platformKey)
+
+    expect(result).toMatchObject({ canPublish: false, isAuth: true })
+    expect(result.reason).toBe(zhCN["publishValidation.shareOnly"])
+    expect(mockGetAdaptor).not.toHaveBeenCalled()
+  })
 })

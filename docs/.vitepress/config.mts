@@ -6,6 +6,7 @@ import { REPO_URL, SITE_BASE, SITE_HOME } from "./site.mts"
  * 新增平台文档时在这里补一行，即可同时出现在侧栏与平台总览。
  */
 const platformGroups = [
+  { text: "加密分享", items: [{ text: "PrivateBin", link: "/platforms/privatebin" }] },
   {
     text: "通用平台",
     items: [
