@@ -56,7 +56,7 @@
     "uuid": "^14.0.3",
     "vue": "^3.5.47",
     "vue-i18n": "^11.4.28",
-    "vue-router": "^4.6.3",
+    "vue-router": "^5.7.6",
     "xmlbuilder2": "4.0.3",
     "zhi-blog-api": "^1.88.0",
     "zhi-common": "^1.40.0",
